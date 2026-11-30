@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Classroom Dashboard</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1c2430; --muted:#667085; --line:#e3e7ee; --accent:#0e8f91;
+          --ok:#12805c; --warn:#b26a00; --bad:#c0392b; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12161c; --card:#1b212b; --text:#e8ecf2; --muted:#98a2b3; --line:#2b3340; --accent:#3cc0c2;
+            --ok:#4cc38a; --warn:#f0a93b; --bad:#ff6b5b; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,sans-serif; }
+  h1 { font-size:20px; margin:0 0 12px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+  input,button { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--text); }
+  button { cursor:pointer; } button:hover { border-color:var(--accent); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .card small { color:var(--muted); display:block; }
+  .card b { font-size:22px; }
+  .charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:10px; margin-bottom:14px; }
+  .charts .card { height:230px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th,td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); }
+  .pill { padding:1px 8px; border-radius:10px; border:1px solid var(--line); }
+  .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+  #status { color:var(--muted); }
+</style>
+</head>
+<body>
+<h1>Smart Classroom: dashboard riêng (N06)</h1>
+<div class="bar">
+  <label>IP Gateway <input id="ip" size="16" placeholder="192.168.1.77"></label>
+  <button id="go">Kết nối</button>
+  <button id="csv">Xuất CSV sự kiện</button>
+  <button id="clear">Xóa sự kiện</button>
+  <span id="status">chưa kết nối</span>
+</div>
+
+<div class="grid">
+  <div class="card"><small>Nhiệt độ (TB 10 mẫu)</small><b id="t">-</b> °C <span id="tl" class="pill"></span></div>
+  <div class="card"><small>Độ ẩm (TB 10 mẫu)</small><b id="h">-</b> % <span id="hl" class="pill"></span></div>
+  <div class="card"><small>Ánh sáng (ADC)</small><b id="l">-</b></div>
+  <div class="card"><small>Khoảng cách (cm)</small><b id="d">-</b></div>
+  <div class="card"><small>Trạng thái phòng</small><b id="room">-</b></div>
+  <div class="card"><small>Môi trường</small><b id="env">-</b></div>
+  <div class="card"><small>AI</small><b id="ai">-</b></div>
+  <div class="card"><small>CoreIOT</small><b id="cloud">-</b></div>
+</div>
+
+<div class="charts">
+  <div class="card"><canvas id="c1"></canvas></div>
+  <div class="card"><canvas id="c2"></canvas></div>
+  <div class="card"><canvas id="c3"></canvas></div>
+</div>
+
+<div class="card">
+  <b style="font-size:16px">Lịch sử sự kiện</b>
+  <table><thead><tr><th>Thời gian</th><th>Loại</th><th>Chi tiết</th><th>T</th><th>H</th><th>Sáng</th><th>Khoảng cách</th></tr></thead>
+  <tbody id="events"></tbody></table>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const POLL_MS = 3000, MAX_POINTS = 60;
+let timer = null, prev = null;
+let events = [];
+try { events = JSON.parse(localStorage.getItem('sc_events') || '[]'); } catch (e) {}
+
+function mkChart(id, label, color) {
+  return new Chart($(id), { type:'line',
+    data:{ labels:[], datasets:[{ label, data:[], borderColor:color, tension:.25, pointRadius:0 }] },
+    options:{ animation:false, maintainAspectRatio:false, scales:{ x:{ ticks:{ maxTicksLimit:6 } } } } });
+}
+const charts = [mkChart('c1','Nhiệt độ (°C)','#e4572e'), mkChart('c2','Độ ẩm (%)','#2e86e4'), mkChart('c3','Ánh sáng (ADC)','#d8a31a')];
+
+function push(chart, label, v) {
+  chart.data.labels.push(label); chart.data.datasets[0].data.push(v);
+  if (chart.data.labels.length > MAX_POINTS) { chart.data.labels.shift(); chart.data.datasets[0].data.shift(); }
+  chart.update();
+}
+
+function addEvent(type, detail, d) {
+  const e = { ts:new Date().toISOString(), type, detail, t:d.temp, h:d.hum, l:d.light, d:d.dist };
+  events.unshift(e); events = events.slice(0, 500);
+  try { localStorage.setItem('sc_events', JSON.stringify(events)); } catch (x) {}
+  renderEvents();
+}
+function renderEvents() {
+  $('events').innerHTML = events.slice(0, 50).map(e =>
+    `<tr><td>${e.ts.replace('T',' ').slice(0,19)}</td><td>${e.type}</td><td>${e.detail}</td><td>${e.t}</td><td>${e.h}</td><td>${e.l}</td><td>${e.d}</td></tr>`).join('');
+}
+
+// Record an event only when something CHANGES (not on every poll)
+function detect(d) {
+  if (prev) {
+    if (d.temp_level !== prev.temp_level && ['warning','danger'].includes(d.temp_level)) addEvent('Nhiệt độ', `${prev.temp_level} → ${d.temp_level}`, d);
+    if (d.hum_level  !== prev.hum_level  && ['humid','danger','dry'].includes(d.hum_level)) addEvent('Độ ẩm', `${prev.hum_level} → ${d.hum_level}`, d);
+    if (d.env  !== prev.env  && d.env !== 'good') addEvent('Môi trường', `${prev.env} → ${d.env}`, d);
+    if (d.room !== prev.room) addEvent('Phòng', `${prev.room} → ${d.room}`, d);
+    if (d.ai !== prev.ai && d.ai !== 'Normal') addEvent('AI', `${prev.ai} → ${d.ai}`, d);
+  }
+  prev = d;
+}
+
+function levelClass(l) { return l === 'normal' || l === 'ok' ? 'ok' : (l === 'danger' ? 'bad' : 'warn'); }
+
+async function poll() {
+  const ip = $('ip').value.trim();
+  try {
+    const r = await fetch(`http://${ip}/sensors`, { cache:'no-store' });
+    const d = await r.json();
+    $('t').textContent = d.temp; $('h').textContent = d.hum; $('l').textContent = d.light; $('d').textContent = d.dist;
+    $('tl').textContent = d.temp_level; $('tl').className = 'pill ' + levelClass(d.temp_level);
+    $('hl').textContent = d.hum_level;  $('hl').className = 'pill ' + levelClass(d.hum_level);
+    $('room').textContent = d.room; $('env').textContent = d.env; $('ai').textContent = d.ai;
+    $('cloud').textContent = d.cloud ? 'online' : 'offline';
+    const now = new Date().toLocaleTimeString();
+    push(charts[0], now, d.temp); push(charts[1], now, d.hum); push(charts[2], now, d.light);
+    detect(d);
+    $('status').textContent = 'cập nhật ' + now;
+  } catch (e) {
+    $('status').textContent = 'lỗi kết nối: ' + e.message;
+  }
+}
+
+$('go').onclick = () => { try { localStorage.setItem('sc_ip', $('ip').value); } catch (e) {}
+  clearInterval(timer); poll(); timer = setInterval(poll, POLL_MS); };
+$('clear').onclick = () => { events = []; try { localStorage.removeItem('sc_events'); } catch (e) {} renderEvents(); };
+$('csv').onclick = () => {
+  const rows = [['timestamp','type','detail','temp','hum','light','dist'], ...events.map(e => [e.ts,e.type,e.detail,e.t,e.h,e.l,e.d])];
+  const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type:'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'events.csv'; a.click();
+};
+try { $('ip').value = localStorage.getItem('sc_ip') || ''; } catch (e) {}
+renderEvents();
+</script>
+</body>
+</html>
