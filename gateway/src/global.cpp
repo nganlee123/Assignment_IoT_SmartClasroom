@@ -5,7 +5,7 @@ float glob_humidity    = 0;
 float glob_light       = -1;
 float glob_dist        = -1;
 
-String ssid     = "ESP32-TEAM01";   // TODO: your team number, must be unique in the lab
+String ssid     = "ESP32-TEAMXX";   // TODO: your team number, must be unique in the lab
 String password = "12345678";       // >= 8 characters or softAP() fails
 String wifi_ssid     = "";
 String wifi_password = "";
