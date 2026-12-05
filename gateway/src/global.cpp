@@ -1,22 +1,36 @@
 #include "global.h"
+#include "secrets_include.h"
 
 float glob_temperature = 0;
 float glob_humidity    = 0;
 float glob_light       = -1;
 float glob_dist        = -1;
 
-String ssid     = "ESP32-TEAM01";   // TODO: your team number, must be unique in the lab
-String password = "12345678";       // >= 8 characters or softAP() fails
+String ssid     = AP_SSID;          // from secrets.h (must be unique in the lab)
+String password = AP_PASS;          // >= 8 characters or softAP() fails
 String wifi_ssid     = "";
 String wifi_password = "";
 
-bool isWifiConnected = false;
+volatile bool isWifiConnected = false;
 SemaphoreHandle_t xBinarySemaphoreInternet = NULL;   // created in setup() BEFORE any task starts
 SemaphoreHandle_t xSensorMutex = NULL;
-QueueHandle_t     qSensor      = NULL;
+QueueHandle_t     qRx          = NULL;
 
-static String s_room = "empty", s_env = "good", s_ai = "n/a";
+volatile uint32_t g_lastRxMs = 0;
+volatile uint32_t g_rxCount = 0, g_lostCount = 0;
+volatile int8_t   g_linkRssi = 0;
+volatile uint8_t  g_nodeFlags = 0;
+volatile uint16_t g_nodeFw = 0;
+volatile bool     g_nodeOtaBusy = false;
+
+static String s_room = "unknown", s_env = "unknown", s_ai = "n/a";
 static bool   s_cloud = false;
+
+bool nodeOnline()
+{
+  uint32_t t = g_lastRxMs;
+  return t != 0 && (uint32_t)(millis() - t) < NODE_TIMEOUT_MS;
+}
 
 // NOTE: never call these while already holding xSensorMutex (it is not recursive).
 SnapshotShared getSharedSnapshot()
@@ -26,6 +40,8 @@ SnapshotShared getSharedSnapshot()
   s.light = glob_light; s.dist = glob_dist;
   s.room = s_room; s.env = s_env; s.ai = s_ai; s.cloud = s_cloud;
   xSemaphoreGive(xSensorMutex);
+  s.nodeOnline = nodeOnline();
+  s.nodeFlags = g_nodeFlags;
   return s;
 }
 void setRoom(const char *v)  { xSemaphoreTake(xSensorMutex, portMAX_DELAY); s_room = v;  xSemaphoreGive(xSensorMutex); }

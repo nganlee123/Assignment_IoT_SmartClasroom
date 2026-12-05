@@ -22,33 +22,37 @@
   .card small { color:var(--muted); display:block; }
   .card b { font-size:22px; }
   .charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:10px; margin-bottom:14px; }
-  .charts .card { height:230px; }
+  .charts .card { height:210px; padding:8px; }
+  canvas { width:100%; height:100%; display:block; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
   th,td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); }
-  .pill { padding:1px 8px; border-radius:10px; border:1px solid var(--line); }
+  .pill { padding:1px 8px; border-radius:10px; border:1px solid var(--line); font-size:13px; }
   .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
   #status { color:var(--muted); }
+  #offline { display:none; background:var(--bad); color:#fff; padding:8px 12px; border-radius:8px; margin-bottom:12px; }
+  .note { color:var(--muted); font-size:12px; margin-top:8px; }
 </style>
 </head>
 <body>
 <h1>Smart Classroom: dashboard riêng (N06)</h1>
 <div class="bar">
-  <label>IP Gateway <input id="ip" size="16" placeholder="192.168.1.77"></label>
+  <label>IP Gateway <input id="ip" size="16" placeholder="192.168.4.1"></label>
   <button id="go">Kết nối</button>
-  <button id="csv">Xuất CSV sự kiện</button>
-  <button id="clear">Xóa sự kiện</button>
+  <button id="csv">Xuất CSV sự kiện (giờ UTC)</button>
+  <button id="clear">Xóa sự kiện (trên trình duyệt)</button>
   <span id="status">chưa kết nối</span>
 </div>
+<div id="offline">⚠️ Node cảm biến OFFLINE: các số liệu bên dưới là giá trị cuối cùng, không còn mới.</div>
 
 <div class="grid">
   <div class="card"><small>Nhiệt độ (TB 10 mẫu)</small><b id="t">-</b> °C <span id="tl" class="pill"></span></div>
   <div class="card"><small>Độ ẩm (TB 10 mẫu)</small><b id="h">-</b> % <span id="hl" class="pill"></span></div>
-  <div class="card"><small>Ánh sáng (ADC)</small><b id="l">-</b></div>
+  <div class="card"><small>Ánh sáng (% thang đã hiệu chỉnh)</small><b id="l">-</b> % <span id="ll" class="pill"></span></div>
   <div class="card"><small>Khoảng cách (cm)</small><b id="d">-</b></div>
   <div class="card"><small>Trạng thái phòng</small><b id="room">-</b></div>
   <div class="card"><small>Môi trường</small><b id="env">-</b></div>
   <div class="card"><small>AI</small><b id="ai">-</b></div>
-  <div class="card"><small>CoreIOT</small><b id="cloud">-</b></div>
+  <div class="card"><small>CoreIOT / Node</small><b id="cloud">-</b> / <b id="node">-</b></div>
 </div>
 
 <div class="charts">
@@ -59,70 +63,106 @@
 
 <div class="card">
   <b style="font-size:16px">Lịch sử sự kiện</b>
-  <table><thead><tr><th>Thời gian</th><th>Loại</th><th>Chi tiết</th><th>T</th><th>H</th><th>Sáng</th><th>Khoảng cách</th></tr></thead>
+  <table><thead><tr><th>Thời gian</th><th>Loại</th><th>Chi tiết</th><th>T</th><th>H</th><th>Sáng %</th><th>Khoảng cách</th></tr></thead>
   <tbody id="events"></tbody></table>
+  <div class="note">Sự kiện được gateway phát hiện và ghi lại (48 sự kiện gần nhất trong RAM, kèm giá trị cảm biến tại thời điểm đó), nên
+  vẫn có đủ khi đóng trang rồi mở lại. Trang này sao chép chúng vào bộ nhớ trình duyệt để lưu lâu hơn và xuất CSV.
+  Mất điện gateway thì RAM bị xóa; bản trong trình duyệt vẫn còn.</div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
+// No external library: this page also has to work when the PC is connected to the gateway's own access
+// point (192.168.4.1), where there is no internet and a CDN script would never load.
 const $ = id => document.getElementById(id);
 const POLL_MS = 3000, MAX_POINTS = 60;
-let timer = null, prev = null;
+let timer = null, lastId = 0;
 let events = [];
-try { events = JSON.parse(localStorage.getItem('sc_events') || '[]'); } catch (e) {}
+try { events = JSON.parse(localStorage.getItem('sc_events2') || '[]'); } catch (e) {}
 
-function mkChart(id, label, color) {
-  return new Chart($(id), { type:'line',
-    data:{ labels:[], datasets:[{ label, data:[], borderColor:color, tension:.25, pointRadius:0 }] },
-    options:{ animation:false, maintainAspectRatio:false, scales:{ x:{ ticks:{ maxTicksLimit:6 } } } } });
+// ---- minimal line chart on <canvas> ----
+function mkChart(id, label, color) { return { cv:$(id), label, color, data:[] }; }
+function draw(c) {
+  const cv = c.cv, dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  const css = getComputedStyle(document.body);
+  const text = css.getPropertyValue('--muted'), line = css.getPropertyValue('--line');
+  g.font = '12px system-ui'; g.fillStyle = text; g.fillText(c.label, 8, 14);
+  const v = c.data.filter(x => x != null && isFinite(x));
+  const L = 38, R = 8, T = 24, B = 18;
+  g.strokeStyle = line; g.strokeRect(L, T, w - L - R, h - T - B);
+  if (v.length < 2) { g.fillText('chờ dữ liệu...', L + 10, T + 20); return; }
+  let lo = Math.min(...v), hi = Math.max(...v);
+  if (hi - lo < 1) { const m = (hi + lo) / 2; lo = m - 0.5; hi = m + 0.5; }
+  const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
+  g.fillStyle = text; g.textAlign = 'right';
+  g.fillText(hi.toFixed(1), L - 4, T + 10); g.fillText(lo.toFixed(1), L - 4, h - B);
+  g.textAlign = 'left';
+  g.strokeStyle = c.color; g.lineWidth = 2; g.beginPath();
+  let started = false;
+  c.data.forEach((val, i) => {
+    if (val == null || !isFinite(val)) { started = false; return; }   // gap while the node is offline
+    const x = L + (w - L - R) * i / (MAX_POINTS - 1);
+    const y = T + (h - T - B) * (1 - (val - lo) / (hi - lo));
+    if (!started) { g.moveTo(x, y); started = true; } else g.lineTo(x, y);
+  });
+  g.stroke();
 }
-const charts = [mkChart('c1','Nhiệt độ (°C)','#e4572e'), mkChart('c2','Độ ẩm (%)','#2e86e4'), mkChart('c3','Ánh sáng (ADC)','#d8a31a')];
+const charts = [mkChart('c1','Nhiệt độ (°C)','#e4572e'), mkChart('c2','Độ ẩm (%)','#2e86e4'), mkChart('c3','Ánh sáng (%)','#d8a31a')];
+function push(c, v) { c.data.push(v); if (c.data.length > MAX_POINTS) c.data.shift(); draw(c); }
+window.addEventListener('resize', () => charts.forEach(draw));
 
-function push(chart, label, v) {
-  chart.data.labels.push(label); chart.data.datasets[0].data.push(v);
-  if (chart.data.labels.length > MAX_POINTS) { chart.data.labels.shift(); chart.data.datasets[0].data.shift(); }
-  chart.update();
-}
-
-function addEvent(type, detail, d) {
-  const e = { ts:new Date().toISOString(), type, detail, t:d.temp, h:d.hum, l:d.light, d:d.dist };
-  events.unshift(e); events = events.slice(0, 500);
-  try { localStorage.setItem('sc_events', JSON.stringify(events)); } catch (x) {}
-  renderEvents();
-}
+// ---- events ----
 function renderEvents() {
   $('events').innerHTML = events.slice(0, 50).map(e =>
-    `<tr><td>${e.ts.replace('T',' ').slice(0,19)}</td><td>${e.type}</td><td>${e.detail}</td><td>${e.t}</td><td>${e.h}</td><td>${e.l}</td><td>${e.d}</td></tr>`).join('');
+    `<tr><td>${new Date(e.ts).toLocaleString('sv-SE')}</td><td>${esc(e.type)}</td><td>${esc(e.detail)}</td><td>${e.t}</td><td>${e.h}</td><td>${e.l}</td><td>${e.d}</td></tr>`).join('');
 }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function save() { events = events.slice(0, 1000); try { localStorage.setItem('sc_events2', JSON.stringify(events)); } catch (x) {} }
 
-// Record an event only when something CHANGES (not on every poll)
-function detect(d) {
-  if (prev) {
-    if (d.temp_level !== prev.temp_level && ['warning','danger'].includes(d.temp_level)) addEvent('Nhiệt độ', `${prev.temp_level} → ${d.temp_level}`, d);
-    if (d.hum_level  !== prev.hum_level  && ['humid','danger','dry'].includes(d.hum_level)) addEvent('Độ ẩm', `${prev.hum_level} → ${d.hum_level}`, d);
-    if (d.env  !== prev.env  && d.env !== 'good') addEvent('Môi trường', `${prev.env} → ${d.env}`, d);
-    if (d.room !== prev.room) addEvent('Phòng', `${prev.room} → ${d.room}`, d);
-    if (d.ai !== prev.ai && d.ai !== 'Normal') addEvent('AI', `${prev.ai} → ${d.ai}`, d);
+async function pullEvents(ip) {
+  const r = await fetch(`http://${ip}/events`, { cache:'no-store' });
+  const j = await r.json();
+  const max = j.events.length ? j.events[j.events.length - 1].id : 0;
+  if (max < lastId) lastId = 0;                      // gateway rebooted: ids restart
+  const now = Date.now();
+  for (const e of j.events) {
+    if (e.id <= lastId) continue;
+    // the gateway has no clock: wall time = now - (uptime now - uptime of the event)
+    const ts = new Date(now - (j.uptime_ms - e.ms)).toISOString();
+    events.unshift({ ts, type:e.type, detail:e.detail, t:e.t, h:e.h, l:e.l, d:e.d });
   }
-  prev = d;
+  if (max) lastId = max;
+  save(); renderEvents();
 }
 
 function levelClass(l) { return l === 'normal' || l === 'ok' ? 'ok' : (l === 'danger' ? 'bad' : 'warn'); }
+const num = v => (v === -1 || v === '-1' || v === undefined) ? null : Number(v);
 
 async function poll() {
   const ip = $('ip').value.trim();
   try {
     const r = await fetch(`http://${ip}/sensors`, { cache:'no-store' });
     const d = await r.json();
-    $('t').textContent = d.temp; $('h').textContent = d.hum; $('l').textContent = d.light; $('d').textContent = d.dist;
+    const fresh = d.node_online;
+    $('offline').style.display = fresh ? 'none' : 'block';
+    $('t').textContent = d.temp; $('h').textContent = d.hum;
+    $('l').textContent = num(d.light_pct) === null ? 'không có' : d.light_pct;
+    $('d').textContent = num(d.dist) === null ? 'không có echo' : d.dist;
     $('tl').textContent = d.temp_level; $('tl').className = 'pill ' + levelClass(d.temp_level);
     $('hl').textContent = d.hum_level;  $('hl').className = 'pill ' + levelClass(d.hum_level);
+    $('ll').textContent = d.light_level; $('ll').className = 'pill ' + (d.light_level === 'ok' ? 'ok' : 'warn');
     $('room').textContent = d.room; $('env').textContent = d.env; $('ai').textContent = d.ai;
     $('cloud').textContent = d.cloud ? 'online' : 'offline';
-    const now = new Date().toLocaleTimeString();
-    push(charts[0], now, d.temp); push(charts[1], now, d.hum); push(charts[2], now, d.light);
-    detect(d);
-    $('status').textContent = 'cập nhật ' + now;
+    $('node').textContent = fresh ? 'online' : 'OFFLINE';
+    // charts: leave a gap instead of drawing stale values while the node is offline
+    push(charts[0], fresh ? Number(d.temp) : null);
+    push(charts[1], fresh ? Number(d.hum) : null);
+    push(charts[2], fresh ? num(d.light_pct) : null);
+    await pullEvents(ip);
+    $('status').textContent = 'cập nhật ' + new Date().toLocaleTimeString();
   } catch (e) {
     $('status').textContent = 'lỗi kết nối: ' + e.message;
   }
@@ -130,14 +170,15 @@ async function poll() {
 
 $('go').onclick = () => { try { localStorage.setItem('sc_ip', $('ip').value); } catch (e) {}
   clearInterval(timer); poll(); timer = setInterval(poll, POLL_MS); };
-$('clear').onclick = () => { events = []; try { localStorage.removeItem('sc_events'); } catch (e) {} renderEvents(); };
+$('clear').onclick = () => { events = []; try { localStorage.removeItem('sc_events2'); } catch (e) {} renderEvents(); };
 $('csv').onclick = () => {
-  const rows = [['timestamp','type','detail','temp','hum','light','dist'], ...events.map(e => [e.ts,e.type,e.detail,e.t,e.h,e.l,e.d])];
-  const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type:'text/csv' });
+  const q = s => '"' + String(s).replace(/"/g, '""') + '"';
+  const rows = [['timestamp','type','detail','temp','hum','light_pct','dist'], ...events.map(e => [e.ts,e.type,e.detail,e.t,e.h,e.l,e.d])];
+  const blob = new Blob([rows.map(r => r.map(q).join(',')).join('\n')], { type:'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'events.csv'; a.click();
 };
 try { $('ip').value = localStorage.getItem('sc_ip') || ''; } catch (e) {}
-renderEvents();
+renderEvents(); charts.forEach(draw);
 </script>
 </body>
 </html>
