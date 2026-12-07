@@ -31,10 +31,12 @@ enum MsgType : uint8_t {
 
 enum SensorFlags : uint8_t {
   FLAG_LIGHT = 1,      // light sensor is wired (LIGHT_PIN >= 0)
-  FLAG_DIST  = 2       // distance sensor is wired (TRIG_PIN/ECHO_PIN >= 0)
+  FLAG_DIST  = 2,      // distance sensor is wired (TRIG_PIN/ECHO_PIN >= 0)
+  FLAG_LED2 = 4,       // node firmware supports the room light
+  FLAG_LED2_ON = 8    // last state applied by the node
 };
 
-enum NodeCmd : uint8_t { CMD_SET_PERIOD = 1, CMD_REBOOT = 2 };
+enum NodeCmd : uint8_t { CMD_SET_PERIOD = 1, CMD_REBOOT = 2, CMD_SET_LED2 = 3 };
 
 #pragma pack(push, 1)
 typedef struct {
@@ -69,7 +71,7 @@ typedef struct {       // MSG_NACK
 typedef struct {       // MSG_CMD (gateway -> node)
   uint8_t  type;
   uint8_t  cmd;        // NodeCmd
-  uint32_t arg;        // CMD_SET_PERIOD: milliseconds (1000..60000)
+  uint32_t arg;        // CMD_SET_PERIOD: milliseconds (1000..60000); CMD_SET_LED2: 0 or 1
 } CmdPacket;
 
 typedef struct { uint8_t type; uint32_t size; } OtaBeginPacket;

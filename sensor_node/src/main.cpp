@@ -19,6 +19,7 @@
 #include <DHT20.h>
 #include <Adafruit_NeoPixel.h>
 #include <algorithm>
+#include <atomic>
 #include "pins.h"
 #include "gw_mac.h"
 #include "shared_types.h"
@@ -32,6 +33,8 @@ enum NodeStatus { ST_INIT, ST_PAIRING, ST_OK, ST_SEND_FAIL, ST_SENSOR_ERR, ST_OT
 static volatile NodeStatus g_status = ST_INIT;
 
 static DHT20 dht20;
+static std::atomic<bool> led2Requested{false};
+static std::atomic<bool> led2On{false};
 static uint32_t g_seq = 0;
 static uint8_t  g_channel = 1;
 static uint8_t  g_gwMac[6] = {0};
@@ -213,7 +216,8 @@ static void sensor_task(void *)
 
       SensorPacket pkt = {};
       pkt.type = MSG_SENSOR; pkt.ver = PROTO_VER;
-      pkt.flags = (LIGHT_PIN >= 0 ? FLAG_LIGHT : 0) | (haveDist ? FLAG_DIST : 0);
+      pkt.flags = (LIGHT_PIN >= 0 ? FLAG_LIGHT : 0) | (haveDist ? FLAG_DIST : 0) |
+                  FLAG_LED2 | (led2On.load() ? FLAG_LED2_ON : 0);
       pkt.n_valid = (uint8_t)dn;
       pkt.seq = g_seq++;
       pkt.ts_ms = millis();
@@ -237,10 +241,20 @@ static void sensor_task(void *)
 static void neopixel_task(void *)
 {
   Adafruit_NeoPixel strip(1, NEO_PIN, NEO_GRB + NEO_KHZ800);
+  Adafruit_NeoPixel led2(4, LED2_RGB_PIN, NEO_GRB + NEO_KHZ800);
   strip.begin(); strip.clear(); strip.show();
+  led2.begin(); led2.clear(); led2.show();
   bool blink = false;
   while (1)
   {
+    const bool wanted = led2Requested.load();
+    if (wanted != led2On.load()) {
+      led2.fill(wanted ? led2.Color(0, 48, 0) : 0);
+      led2.show();
+      led2On.store(wanted);
+      Serial.printf("[LED2] %s\n", wanted ? "ON" : "OFF");
+    }
+
     blink = !blink;
     switch (g_status) {
       case ST_OK:         strip.setPixelColor(0, strip.Color(0, 255, 0)); break;              // green
@@ -291,6 +305,9 @@ static void rx_task(void *)
         CmdPacket *c = (CmdPacket *)m.data;
         if (c->cmd == CMD_SET_PERIOD) { g_period = constrain(c->arg, 1000UL, 60000UL); Serial.printf("[CMD] period = %lu ms\n", (unsigned long)g_period); }
         else if (c->cmd == CMD_REBOOT) { Serial.println("[CMD] reboot"); delay(100); ESP.restart(); }
+        else if (c->cmd == CMD_SET_LED2 && c->arg <= 1 && !g_otaActive) {
+          led2Requested.store(c->arg == 1);
+        }
       }
       else if (type == MSG_OTA_BEGIN && m.len == sizeof(OtaBeginPacket) && fromGw) {
         OtaBeginPacket *b = (OtaBeginPacket *)m.data;

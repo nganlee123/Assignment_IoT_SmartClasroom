@@ -47,6 +47,7 @@ static void respond(const String &reqId, const String &body)
 // Server-side RPC. Examples:
 //   {"method":"setAlerts","params":true}        {"method":"setAutoMode","params":false}
 //   {"method":"setConfig","params":{"t_warning":31,"h_dry":35}}   {"method":"getConfig"}
+//   {"method":"getLedStatus"}                                  (reads both LEDs)
 //   {"method":"setLed","params":{"led":1,"state":true}}           (manual mode only)
 //   {"method":"calibrate","params":"dark|bright|distance"}
 //   {"method":"nodeSetPeriod","params":5000}    {"method":"nodeReboot"}    {"method":"reboot"}
@@ -72,9 +73,26 @@ static void handleRpc(const String &topic, const byte *payload, unsigned len)
   } else if (!strcmp(method, "getConfig")) {
     JsonDocument r; cfgToJson(cfgGet(), r.to<JsonObject>());
     out = ""; serializeJson(r, out);
+  } else if (!strcmp(method, "getLedStatus")) {
+    JsonDocument status;
+    status["led1"] = getLedStatus(1);
+    status["led2"] = getLedStatus(2);
+    status["led2_available"] = led2Available();
+    out = "";
+    serializeJson(status, out);
   } else if (!strcmp(method, "setLed")) {
     int led = params["led"] | 0;
-    out = setLedManual(led, asBool(params["state"])) ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"auto mode is on\"}";
+    if (setLedManual(led, asBool(params["state"]))) {
+      if (led == 2) out = "{\"ok\":true,\"pending\":true}";
+    } else {
+      const char *error = led != 1 && led != 2 ? "invalid led id"
+                        : cfgGet().auto_mode ? "auto mode is on" : "sensor node unavailable";
+      JsonDocument reply;
+      reply["ok"] = false;
+      reply["error"] = error;
+      out = "";
+      serializeJson(reply, out);
+    }
   } else if (!strcmp(method, "calibrate")) {
     const char *w = params.is<const char *>() ? params.as<const char *>() : "";
     bool ok = !strcmp(w, "dark") ? cfgCalibLight(false) : !strcmp(w, "bright") ? cfgCalibLight(true)
@@ -160,6 +178,23 @@ static void publishConfigAttributes()
   s_mqtt.publish(TOPIC_ATTRIBUTES, buf);
 }
 
+static void publishLedAttributes(int &lastState)
+{
+  const bool led1 = getLedStatus(1);
+  const bool led2 = getLedStatus(2);
+  const bool available = led2Available();
+  const int state = led1 | (led2 << 1) | (available << 2);
+  if (state == lastState) return;
+
+  JsonDocument attrs;
+  attrs["led1"] = led1;
+  attrs["led2"] = led2;
+  attrs["led2_available"] = available;
+  char buf[96];
+  serializeJson(attrs, buf, sizeof(buf));
+  if (s_mqtt.publish(TOPIC_ATTRIBUTES, buf)) lastState = state;
+}
+
 void internet_task(void *)
 {
   s_mqtt.setServer(COREIOT_HOST, COREIOT_PORT);
@@ -173,6 +208,7 @@ void internet_task(void *)
     Serial.println("[NET] Internet ready");
 
     uint32_t backoff = 1000, lastSend = 0;
+    int lastLedState = -1;
     String prevTemp = tempLevelNow(), prevHum = humLevelNow();   // alert only on the TRANSITION to danger
 
     while (isWifiConnected)
@@ -195,6 +231,7 @@ void internet_task(void *)
           s_mqtt.publish(TOPIC_ATTR_REQ, "{\"sharedKeys\":\"" ATTR_KEYS "\"}");
           otaOnConnected(s_mqtt);
           publishConfigAttributes();
+          lastLedState = -1;                       // publish even if unchanged after reconnect
           setCloud(true);
           backoff = 1000; lastSend = 0;
           Serial.println("[MQTT] connected");
@@ -209,6 +246,7 @@ void internet_task(void *)
 
       if (otaPending()) otaRun(s_mqtt);            // blocking download; reboots on success
       if (cfgConsumeDirty()) publishConfigAttributes();
+      publishLedAttributes(lastLedState);
 
       if (millis() - lastSend >= TELEMETRY_PERIOD_MS)
       {

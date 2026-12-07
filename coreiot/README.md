@@ -70,10 +70,21 @@ arrived (the "thoi gian gui notification" row in the report's measurement sectio
 | `setAutoMode` | `true`/`false` | LEDs follow room/environment, or manual |
 | `setConfig` | `{ "t_warning": 31, ... }` | change thresholds (same keys as section 4) |
 | `getConfig` | - | returns the effective configuration |
-| `setLed` | `{ "led": 1, "state": true }` | manual mode only |
+| `getLedStatus` | - | returns boolean `led1`, `led2`, and `led2_available`. LED2 reflects the last state reported by the Sensor Node while online. |
+| `setLed` | `{ "led": 1, "state": true }` | manual mode only. With `led: 2`, a successful reply queues the request for the Sensor Node. |
 | `calibrate` | `"dark"`, `"bright"`, `"distance"` | uses the current 10-sample average |
 | `nodeSetPeriod` | milliseconds (1000..60000) | sampling period of the sensor node |
 | `nodeReboot`, `reboot` | - | restart node / gateway |
+
+For live status in a Switch Control widget, select **Subscribe to attribute updates**
+and use `led1` or `led2` as the attribute key. Parse the boolean with `return data === true;`.
+The Gateway publishes both client attributes when either LED state or LED2 availability changes.
+Use `setLed` for updates. The `getLedStatus` RPC can also read both states on demand.
+
+LED2 is the OhStem 4 LED RGB module on the Sensor Node. Connect its input signal to
+Yolo UNO A3 (GPIO4, the default `LED2_RGB_PIN`), VCC to 3.3 V, and GND to GND.
+The Gateway forwards LED2 commands over ESP-NOW and reads the applied state from the
+node's next sensor packet. Flash both boards before configuring the dashboard.
 
 ## 8. OTA (T14)
 1. In CoreIOT: **OTA packages** -> add package: title **`smart-classroom-gw`** (must equal `FW_TITLE` in
