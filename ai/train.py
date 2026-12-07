@@ -20,7 +20,7 @@ import re
 import numpy as np
 import pandas as pd
 
-CSV = "data/sensor_data.csv"
+CSV = "data/sensor_data_synthetic.csv"
 OUT_DIR = "../gateway/include"
 FEATURES = ["temp", "hum", "light", "dist"]     # light = calibrated percentage printed by the gateway
 SEED = 1
