@@ -26,9 +26,10 @@
 #include <Update.h>
 #include <Preferences.h>
 #include <ArduinoJson.h>
+#include <atomic>
 
-bool led1_state = false;
-bool led2_state = false;
+static std::atomic<bool> led1_state{false};
+static std::atomic<bool> led2Requested{false};
 bool isAPMode = true;
 
 WebServer server(80);
@@ -104,10 +105,12 @@ static const char MAIN_PAGE[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 
 <div class="card"><h2>Điều khiển</h2>
  <label><span>Chế độ tự động <span class="muted">(LED1 = môi trường cần chú ý, LED2 = phòng có hoạt động)</span></span><input type="checkbox" id="auto"></label>
+ <div class="muted" id="automsg" role="status"></div>
  <label><span>Cảnh báo <span class="muted">(gửi cảnh báo và để RuleChain tạo alarm)</span></span><input type="checkbox" id="alerts"></label>
  <div><button id="b1" onclick="led(1)">💡 LED1: <span id="l1">OFF</span></button>
  <button id="b2" onclick="led(2)">💡 LED2: <span id="l2">OFF</span></button>
  <span class="muted" id="ledhint"></span></div>
+ <div class="muted" id="ledmsg" role="status"></div>
 </div>
 
 <div class="card"><h2>Ngưỡng</h2><div class="cols" id="fields"></div>
@@ -143,17 +146,51 @@ async function post(url,body,json){
 async function loadCfg(){
   const c=await (await fetch('/api/config')).json();
   F.forEach(f=>{$('f_'+f[0]).value=c[f[0]]});
-  $('auto').checked=c.auto_mode; $('alerts').checked=c.alerts_enabled;
+  $('alerts').checked=c.alerts_enabled;
   $('dbase').innerText=c.dist_base_cm; $('ldark').innerText=c.light_dark_adc; $('lbright').innerText=c.light_bright_adc;
   const un=c.light_dark_adc===0&&c.light_bright_adc===4095, half=!un&&(c.light_dark_adc===0||c.light_bright_adc===4095);
   $('lcal').innerText=un?'(chưa hiệu chỉnh: ánh sáng = ADC/4095)':half?'(⚠ mới đặt một mức: hãy đặt nốt mức còn lại hoặc bấm Đặt lại)':'(đã hiệu chỉnh đủ hai mức)';
 }
 async function saveCfg(){const o={};F.forEach(f=>{o[f[0]]=parseFloat($('f_'+f[0]).value)}); o.idle_min=Math.round(o.idle_min);
   if(await post('/api/config',null,o)) loadCfg();}
-$('auto').onchange=async()=>{await post('/api/config',null,{auto_mode:$('auto').checked}); loadCfg();};
+let autoModeRevision=0;
+$('auto').onchange=async()=>{
+  const control=$('auto');
+  const message=$('automsg');
+  const requested=control.checked;
+  control.disabled=true;
+  autoModeRevision++;
+  message.textContent='Đang cập nhật chế độ tự động…';
+  let saved=false;
+  try {
+    const r=await fetch('/api/config',{method:'POST',body:JSON.stringify({auto_mode:requested})});
+    saved=r.ok;
+  } catch(e) {}
+  const revision=++autoModeRevision;
+  control.disabled=false;
+  await poll(true);
+  if(revision===autoModeRevision)message.textContent=saved?'':'Không cập nhật được chế độ tự động.';
+};
 $('alerts').onchange=async()=>{await post('/api/config',null,{alerts_enabled:$('alerts').checked}); loadCfg();};
 async function cal(w){ if(await post('/api/calibrate?what='+w)) loadCfg(); }
-async function led(i){ if(await post('/toggle?led='+i)) poll(); }
+let ledSending=false;
+async function led(i){
+  if(ledSending)return;
+  ledSending=true;
+  $('b1').disabled=$('b2').disabled=true;
+  $('ledmsg').textContent='Đang gửi lệnh LED'+i+'…';
+  try {
+    const r=await fetch('/toggle?led='+i,{method:'POST'});
+    $('ledmsg').textContent=r.ok
+      ? (i===2?'Đã gửi yêu cầu LED2.':'Đã cập nhật LED1.')
+      : 'Không điều khiển được LED'+i+'. Kiểm tra chế độ tự động và kết nối node.';
+  } catch(e) {
+    $('ledmsg').textContent='Mất kết nối với gateway.';
+  } finally {
+    ledSending=false;
+    await poll(true);
+  }
+}
 async function upload(which){
   const f=$(which==='gw'?'fwgw':'fwnode').files[0]; if(!f){say('Chọn file .bin trước');return;}
   if(!confirm('Nạp '+f.name+' ('+f.size+' byte)?'))return;
@@ -162,9 +199,16 @@ async function upload(which){
   try{const r=await fetch(which==='gw'?'/update':'/update_node?size='+f.size,{method:'POST',body:fd}); say((r.ok?'✔ ':'✖ ')+await r.text());}
   catch(e){say(which==='gw'?'Gateway đang khởi động lại, tải lại trang sau vài giây':'Lỗi: '+e);}
 }
-async function poll(){
+let pollRequest=null;
+function poll(fresh=false){
+  if(pollRequest)return fresh?pollRequest.then(()=>poll()):pollRequest;
+  pollRequest=readDashboard().finally(()=>{pollRequest=null;});
+  return pollRequest;
+}
+async function readDashboard(){
+  const revision=autoModeRevision;
   try{
-    const d=await (await fetch('/sensors')).json();
+    const d=await (await fetch('/sensors',{cache:'no-store'})).json();
     $('temp').innerText=d.temp; $('hum').innerText=d.hum; $('light').innerText=d.light; $('lpct').innerText=d.light_pct;
     $('dist').innerText=d.dist; $('room').innerText=d.room; $('env').innerText=d.env; $('ai').innerText=d.ai;
     $('cloud').innerText=d.cloud?'online':'offline';
@@ -174,11 +218,19 @@ async function poll(){
     $('node').innerText=d.node_online?'online':'OFFLINE'; $('rssi').innerText=d.link_rssi||'-';
     $('loss').innerText=d.loss_pct; $('rx').innerText=d.rx; $('lost').innerText=d.lost;
     $('nfw').innerText=d.node_fw?(d.node_fw/100).toFixed(1):'-'; $('fw').innerText=d.fw; $('fw2').innerText=d.fw;
-    $('l1').innerText=d.led1?'ON':'OFF'; $('l2').innerText=d.led2?'ON':'OFF';
-    $('b1').disabled=$('b2').disabled=d.auto_mode; $('ledhint').innerText=d.auto_mode?'(đang ở chế độ tự động)':'';
+    $('l1').innerText=d.led1?'ON':'OFF';
+    $('l2').innerText=d.led2_available?(d.led2?'ON':'OFF'):'–';
+    const led2Pending=d.led2_available&&d.led2!==d.led2_requested;
+    if(led2Pending)$('l2').innerText=d.led2_requested?'Đang bật…':'Đang tắt…';
+    if(revision===autoModeRevision&&!$('auto').disabled){
+      $('auto').checked=d.auto_mode;
+      $('b1').disabled=ledSending||d.auto_mode;
+      $('b2').disabled=ledSending||d.auto_mode||!d.led2_available;
+      $('ledhint').innerText=d.auto_mode?'(đang ở chế độ tự động)':'';
+    }
   }catch(e){}
 }
-loadCfg(); poll(); setInterval(poll,3000);
+loadCfg(); poll(); setInterval(poll,1000);
 </script></body></html>)rawliteral";
 
 static const char SETTINGS_PAGE[] PROGMEM = R"rawliteral(<!DOCTYPE html>
@@ -244,23 +296,50 @@ static bool requireAuth()
   return false;
 }
 
+bool led2Available()
+{
+  return nodeOnline() && (g_nodeFlags & FLAG_LED2) != 0;
+}
+
+bool getLedStatus(int id)
+{
+  if (id == 1) return led1_state.load();
+  return id == 2 && led2Available() && (g_nodeFlags & FLAG_LED2_ON) != 0;
+}
+
 bool setLedManual(int id, bool on)
 {
   if (cfgGet().auto_mode) return false;
   if (id == 1) { led1_state = on; digitalWrite(LED1_PIN, on ? HIGH : LOW); return true; }
-  if (id == 2) { led2_state = on; digitalWrite(LED2_PIN, on ? HIGH : LOW); return true; }
+  if (id == 2 && led2Available() && !g_nodeOtaBusy) { led2Requested.store(on); return true; }
   return false;
 }
 
 // Auto mode: the LEDs show the classroom state instead of being decoration.
 static void updateLeds()
 {
-  if (!cfgGet().auto_mode) return;
-  SnapshotShared s = getSharedSnapshot();
-  led1_state = (s.env == "attention" || s.env == "poor");
-  led2_state = (s.room == "active" || s.room == "unstable");
-  digitalWrite(LED1_PIN, led1_state ? HIGH : LOW);
-  digitalWrite(LED2_PIN, led2_state ? HIGH : LOW);
+  if (cfgGet().auto_mode) {
+    SnapshotShared s = getSharedSnapshot();
+    const bool on = s.env == "attention" || s.env == "poor";
+    led1_state.store(on);
+    digitalWrite(LED1_PIN, on ? HIGH : LOW);
+    led2Requested.store(s.room == "active" || s.room == "unstable");
+  }
+
+  static bool sent = false;
+  static bool lastSent = false;
+  if (!led2Available() || g_nodeOtaBusy) {
+    sent = false;
+    return;
+  }
+
+  const bool wanted = led2Requested.load();
+  // Send changes even if a stale sample already reports the requested state.
+  // Retry while the node's samples have yet to confirm it.
+  if (!sent || lastSent != wanted || getLedStatus(2) != wanted) {
+    sent = nodeSendCmd(CMD_SET_LED2, wanted ? 1 : 0);
+    lastSent = wanted;
+  }
 }
 
 static void loadWifi()
@@ -290,10 +369,10 @@ void handleToggle()
 {
   if (!requireAuth()) return;
   int led = server.arg("led").toInt();
-  bool cur = (led == 1) ? led1_state : led2_state;
-  if (!setLedManual(led, !cur)) { server.send(409, "text/plain", "LED is controlled by auto mode (or bad led id)"); return; }
+  bool cur = (led == 1) ? led1_state.load() : led2Requested.load();
+  if (!setLedManual(led, !cur)) { server.send(409, "text/plain", "LED unavailable, in auto mode, or invalid ID"); return; }
   server.send(200, "application/json",
-              "{\"led1\":\"" + String(led1_state ? "ON" : "OFF") + "\",\"led2\":\"" + String(led2_state ? "ON" : "OFF") + "\"}");
+              "{\"led1\":\"" + String(getLedStatus(1) ? "ON" : "OFF") + "\",\"led2\":\"" + String(getLedStatus(2) ? "ON" : "OFF") + "\"}");
 }
 
 void handleSensors()
@@ -315,7 +394,9 @@ void handleSensors()
   j["link_rssi"] = (int)g_linkRssi; j["rx"] = g_rxCount; j["lost"] = g_lostCount;
   j["loss_pct"] = serialized(String(total ? 100.0f * g_lostCount / total : 0.0f, 1));
   j["node_fw"] = g_nodeFw; j["fw"] = FW_VERSION;
-  j["led1"] = led1_state; j["led2"] = led2_state;
+  j["led1"] = getLedStatus(1); j["led2"] = getLedStatus(2);
+  j["led2_available"] = led2Available();
+  j["led2_requested"] = led2Requested.load();
   j["auto_mode"] = (bool)c.auto_mode; j["alerts_enabled"] = (bool)c.alerts_enabled;
   String out; serializeJson(j, out);
   server.sendHeader("Access-Control-Allow-Origin", "*");   // lets the N06 dashboard (PC) fetch it
@@ -491,7 +572,6 @@ void main_server_task(void *pvParameters)
 {
   pinMode(BOOT_PIN, INPUT_PULLUP);
   pinMode(LED1_PIN, OUTPUT);
-  pinMode(LED2_PIN, OUTPUT);
 
   loadWifi();
   if (wifi_ssid.length()) {                // power-cycle: go straight back to the router, no manual setup

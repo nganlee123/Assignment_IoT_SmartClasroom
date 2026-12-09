@@ -1,0 +1,1112 @@
+{
+  "ruleChain": {
+    "name": "Smart Classroom F04",
+    "type": "CORE",
+    "firstRuleNodeId": null,
+    "root": false,
+    "debugMode": false,
+    "additionalInfo": {
+      "description": "Cảnh báo môi trường, trạng thái phòng, Sensor Node, AI và RPC LED1 tùy chọn."
+    }
+  },
+  "metadata": {
+    "firstNodeIndex": 0,
+    "nodes": [
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Lọc dữ liệu Gateway",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msgType === \"POST_TELEMETRY_REQUEST\"\n    && metadata.deviceName === \"ASIGNMENT_IOT_CLASSROOM\";"
+        },
+        "additionalInfo": {
+          "layoutX": 250,
+          "layoutY": 460
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.metadata.TbGetAttributesNode",
+        "name": "Đọc ngưỡng ESP32 và trạng thái trước",
+        "configurationVersion": 1,
+        "configuration": {
+          "clientAttributeNames": [
+            "t_warning",
+            "light_low_pct",
+            "t_cold",
+            "h_humid",
+            "light_high_pct"
+          ],
+          "sharedAttributeNames": [],
+          "serverAttributeNames": [
+            "f04_hum_low_pct",
+            "f04_last_ms",
+            "f04_present_since_ms"
+          ],
+          "latestTsKeyNames": [],
+          "tellFailureIfAbsent": false,
+          "getLatestValueWithTs": false,
+          "fetchTo": "METADATA"
+        },
+        "additionalInfo": {
+          "layoutX": 510,
+          "layoutY": 460
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Đã bật thông báo",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msg.alerts_enabled === true;"
+        },
+        "additionalInfo": {
+          "layoutX": 820,
+          "layoutY": 460
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Có dữ liệu — Nhiệt độ thấp",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msg.node_online === true && typeof msg.temperature === \"number\" && isFinite(msg.temperature);"
+        },
+        "additionalInfo": {
+          "layoutX": 1100,
+          "layoutY": 110
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Nhiệt độ thấp",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "var saved = metadata.cs_t_cold;\nvar value = Number(saved);\nvar threshold = saved == null || saved === \"\" || !isFinite(value) || value < 0 || value > 40 ? 22 : value;\nreturn msg.temperature < threshold;"
+        },
+        "additionalInfo": {
+          "layoutX": 1380,
+          "layoutY": 110
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbCreateAlarmNode",
+        "name": "Tạo TEMP_LOW",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "TEMP_LOW",
+          "severity": "WARNING",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "var saved = metadata.cs_t_cold;\nvar value = Number(saved);\nvar threshold = saved == null || saved === \"\" || !isFinite(value) || value < 0 || value > 40 ? 22 : value;\nreturn {value: msg.temperature, threshold: threshold, unit: \"°C\"};",
+          "propagate": false,
+          "propagateToOwner": false,
+          "propagateToTenant": false,
+          "useMessageAlarmData": false,
+          "overwriteAlarmDetails": false,
+          "dynamicSeverity": false,
+          "relationTypes": []
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 86
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
+        "name": "Đóng TEMP_LOW",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "TEMP_LOW",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return metadata.prevAlarmDetails ? JSON.parse(metadata.prevAlarmDetails) : {};"
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 139
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Có dữ liệu — Nhiệt độ cao",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msg.node_online === true && typeof msg.temperature === \"number\" && isFinite(msg.temperature);"
+        },
+        "additionalInfo": {
+          "layoutX": 1100,
+          "layoutY": 215
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Nhiệt độ cao",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "var threshold = Number(metadata.cs_t_warning || 30);\nreturn msg.temperature > threshold;"
+        },
+        "additionalInfo": {
+          "layoutX": 1380,
+          "layoutY": 215
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbCreateAlarmNode",
+        "name": "Tạo TEMP_HIGH",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "TEMP_HIGH",
+          "severity": "WARNING",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return {value: msg.temperature, threshold: Number(metadata.cs_t_warning || 30), unit: \"°C\"};",
+          "propagate": false,
+          "propagateToOwner": false,
+          "propagateToTenant": false,
+          "useMessageAlarmData": false,
+          "overwriteAlarmDetails": false,
+          "dynamicSeverity": false,
+          "relationTypes": []
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 191
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
+        "name": "Đóng TEMP_HIGH",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "TEMP_HIGH",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return metadata.prevAlarmDetails ? JSON.parse(metadata.prevAlarmDetails) : {};"
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 244
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Có dữ liệu — Nhiệt độ nguy hiểm",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msg.node_online === true && typeof msg.temp_level === \"string\";"
+        },
+        "additionalInfo": {
+          "layoutX": 1100,
+          "layoutY": 320
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Nhiệt độ nguy hiểm",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msg.temp_level === \"danger\";"
+        },
+        "additionalInfo": {
+          "layoutX": 1380,
+          "layoutY": 320
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbCreateAlarmNode",
+        "name": "Tạo TEMP_DANGER",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "TEMP_DANGER",
+          "severity": "CRITICAL",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return {value: msg.temperature, level: msg.temp_level, unit: \"°C\"};",
+          "propagate": false,
+          "propagateToOwner": false,
+          "propagateToTenant": false,
+          "useMessageAlarmData": false,
+          "overwriteAlarmDetails": false,
+          "dynamicSeverity": false,
+          "relationTypes": []
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 296
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
+        "name": "Đóng TEMP_DANGER",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "TEMP_DANGER",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return metadata.prevAlarmDetails ? JSON.parse(metadata.prevAlarmDetails) : {};"
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 349
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Có dữ liệu — Độ ẩm thấp",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msg.node_online === true && typeof msg.humidity === \"number\" && isFinite(msg.humidity);"
+        },
+        "additionalInfo": {
+          "layoutX": 1100,
+          "layoutY": 425
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Độ ẩm thấp",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "var saved = metadata.ss_f04_hum_low_pct;\nvar value = Number(saved);\nvar threshold = saved == null || saved === \"\" || !isFinite(value) || value < 0 || value > 100 ? 35 : value;\nreturn msg.humidity < threshold;"
+        },
+        "additionalInfo": {
+          "layoutX": 1380,
+          "layoutY": 425
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbCreateAlarmNode",
+        "name": "Tạo HUM_LOW",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "HUM_LOW",
+          "severity": "WARNING",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "var saved = metadata.ss_f04_hum_low_pct;\nvar value = Number(saved);\nvar threshold = saved == null || saved === \"\" || !isFinite(value) || value < 0 || value > 100 ? 35 : value;\nreturn {value: msg.humidity, threshold: threshold, unit: \"%RH\"};",
+          "propagate": false,
+          "propagateToOwner": false,
+          "propagateToTenant": false,
+          "useMessageAlarmData": false,
+          "overwriteAlarmDetails": false,
+          "dynamicSeverity": false,
+          "relationTypes": []
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 401
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
+        "name": "Đóng HUM_LOW",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "HUM_LOW",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return metadata.prevAlarmDetails ? JSON.parse(metadata.prevAlarmDetails) : {};"
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 454
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Có dữ liệu — Độ ẩm cao",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msg.node_online === true && typeof msg.humidity === \"number\" && isFinite(msg.humidity);"
+        },
+        "additionalInfo": {
+          "layoutX": 1100,
+          "layoutY": 530
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Độ ẩm cao",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "var saved = metadata.cs_h_humid;\nvar value = Number(saved);\nvar threshold = saved == null || saved === \"\" || !isFinite(value) || value < 0 || value > 100 ? 70 : value;\nreturn msg.humidity >= threshold;"
+        },
+        "additionalInfo": {
+          "layoutX": 1380,
+          "layoutY": 530
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbCreateAlarmNode",
+        "name": "Tạo HUM_HIGH",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "HUM_HIGH",
+          "severity": "WARNING",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "var saved = metadata.cs_h_humid;\nvar value = Number(saved);\nvar threshold = saved == null || saved === \"\" || !isFinite(value) || value < 0 || value > 100 ? 70 : value;\nreturn {value: msg.humidity, threshold: threshold, unit: \"%RH\"};",
+          "propagate": false,
+          "propagateToOwner": false,
+          "propagateToTenant": false,
+          "useMessageAlarmData": false,
+          "overwriteAlarmDetails": false,
+          "dynamicSeverity": false,
+          "relationTypes": []
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 506
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
+        "name": "Đóng HUM_HIGH",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "HUM_HIGH",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return metadata.prevAlarmDetails ? JSON.parse(metadata.prevAlarmDetails) : {};"
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 559
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Có dữ liệu — Độ ẩm nguy hiểm",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msg.node_online === true && typeof msg.hum_level === \"string\";"
+        },
+        "additionalInfo": {
+          "layoutX": 1100,
+          "layoutY": 635
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Độ ẩm nguy hiểm",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msg.hum_level === \"danger\";"
+        },
+        "additionalInfo": {
+          "layoutX": 1380,
+          "layoutY": 635
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbCreateAlarmNode",
+        "name": "Tạo HUM_DANGER",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "HUM_DANGER",
+          "severity": "CRITICAL",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return {value: msg.humidity, level: msg.hum_level, unit: \"%RH\"};",
+          "propagate": false,
+          "propagateToOwner": false,
+          "propagateToTenant": false,
+          "useMessageAlarmData": false,
+          "overwriteAlarmDetails": false,
+          "dynamicSeverity": false,
+          "relationTypes": []
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 611
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
+        "name": "Đóng HUM_DANGER",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "HUM_DANGER",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return metadata.prevAlarmDetails ? JSON.parse(metadata.prevAlarmDetails) : {};"
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 664
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Có dữ liệu — Thiếu sáng",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msg.node_online === true && typeof msg.light_pct === \"number\" && isFinite(msg.light_pct);"
+        },
+        "additionalInfo": {
+          "layoutX": 1100,
+          "layoutY": 740
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Thiếu sáng",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "var threshold = Number(metadata.cs_light_low_pct || 20);\nreturn msg.light_pct < threshold;"
+        },
+        "additionalInfo": {
+          "layoutX": 1380,
+          "layoutY": 740
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbCreateAlarmNode",
+        "name": "Tạo LOW_LIGHT",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "LOW_LIGHT",
+          "severity": "WARNING",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return {value: msg.light_pct, threshold: Number(metadata.cs_light_low_pct || 20), unit: \"%\"};",
+          "propagate": false,
+          "propagateToOwner": false,
+          "propagateToTenant": false,
+          "useMessageAlarmData": false,
+          "overwriteAlarmDetails": false,
+          "dynamicSeverity": false,
+          "relationTypes": []
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 716
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
+        "name": "Đóng LOW_LIGHT",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "LOW_LIGHT",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return metadata.prevAlarmDetails ? JSON.parse(metadata.prevAlarmDetails) : {};"
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 769
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Có dữ liệu — Ánh sáng chói",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msg.node_online === true && typeof msg.light_pct === \"number\" && isFinite(msg.light_pct);"
+        },
+        "additionalInfo": {
+          "layoutX": 1100,
+          "layoutY": 845
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Ánh sáng chói",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "var saved = metadata.cs_light_high_pct;\nvar value = Number(saved);\nvar threshold = saved == null || saved === \"\" || !isFinite(value) || value < 0 || value > 100 ? 90 : value;\nreturn msg.light_pct > threshold;"
+        },
+        "additionalInfo": {
+          "layoutX": 1380,
+          "layoutY": 845
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbCreateAlarmNode",
+        "name": "Tạo HIGH_LIGHT",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "HIGH_LIGHT",
+          "severity": "WARNING",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "var saved = metadata.cs_light_high_pct;\nvar value = Number(saved);\nvar threshold = saved == null || saved === \"\" || !isFinite(value) || value < 0 || value > 100 ? 90 : value;\nreturn {value: msg.light_pct, threshold: threshold, unit: \"%\"};",
+          "propagate": false,
+          "propagateToOwner": false,
+          "propagateToTenant": false,
+          "useMessageAlarmData": false,
+          "overwriteAlarmDetails": false,
+          "dynamicSeverity": false,
+          "relationTypes": []
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 821
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
+        "name": "Đóng HIGH_LIGHT",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "HIGH_LIGHT",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return metadata.prevAlarmDetails ? JSON.parse(metadata.prevAlarmDetails) : {};"
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 874
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.metadata.TbGetAttributesNode",
+        "name": "Đọc quyền điều khiển LED1",
+        "configurationVersion": 1,
+        "configuration": {
+          "clientAttributeNames": [],
+          "sharedAttributeNames": [],
+          "serverAttributeNames": [
+            "f04_led_rpc"
+          ],
+          "latestTsKeyNames": [
+            "auto_mode"
+          ],
+          "tellFailureIfAbsent": false,
+          "getLatestValueWithTs": false,
+          "fetchTo": "METADATA"
+        },
+        "additionalInfo": {
+          "layoutX": 1960,
+          "layoutY": 213
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Cho phép RPC và ESP32 đã tắt tự động",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return metadata.ss_f04_led_rpc === \"true\"\n    && metadata.auto_mode === \"false\"\n    && msg.type === \"TEMP_HIGH\"\n    && typeof msg.cleared === \"boolean\";"
+        },
+        "additionalInfo": {
+          "layoutX": 2250,
+          "layoutY": 213
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.transform.TbTransformMsgNode",
+        "name": "Tạo lệnh setLed cho LED1",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return {\n    msg: {method: \"setLed\", params: {led: 1, state: !msg.cleared}},\n    metadata: metadata,\n    msgType: \"RPC_CALL_FROM_SERVER_TO_DEVICE\"\n};"
+        },
+        "additionalInfo": {
+          "layoutX": 2530,
+          "layoutY": 213
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.rpc.TbSendRPCRequestNode",
+        "name": "Gửi RPC tới Gateway",
+        "configurationVersion": 0,
+        "configuration": {
+          "timeoutInSeconds": 8
+        },
+        "additionalInfo": {
+          "layoutX": 2810,
+          "layoutY": 213
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.transform.TbTransformMsgNode",
+        "name": "Xác nhận hiện diện 30 giây",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "var now = Number(metadata.ts) || Date.now();\nvar last = Number(metadata.ss_f04_last_ms) || 0;\nvar since = Number(metadata.ss_f04_present_since_ms) || 0;\nvar result = {msg: {}, metadata: metadata, msgType: \"POST_ATTRIBUTES_REQUEST\"};\n\nif (now <= last || typeof msg.room !== \"string\") return result;\n\nvar present = msg.node_online === true && msg.room === \"active\";\nif (!present) {\n    since = 0;\n} else if (!since || now - last > 25000) {\n    since = now;\n}\n\nresult.msg = {\n    f04_last_ms: now,\n    f04_present_since_ms: since,\n    room_state: present && now - since < 30000 ? \"pending_presence\" : msg.room\n};\nreturn result;"
+        },
+        "additionalInfo": {
+          "layoutX": 820,
+          "layoutY": 1059
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.telemetry.TbMsgAttributesNode",
+        "name": "Lưu room_state",
+        "configurationVersion": 3,
+        "configuration": {
+          "scope": "SERVER_SCOPE",
+          "notifyDevice": false,
+          "sendAttributesUpdatedNotification": false,
+          "updateAttributesOnlyOnValueChange": true,
+          "processingSettings": {
+            "type": "ON_EVERY_MESSAGE"
+          }
+        },
+        "additionalInfo": {
+          "layoutX": 1100,
+          "layoutY": 1059
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Có dữ liệu — Phòng vắng lâu",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msg.node_online === true && [\"active\", \"empty\", \"idle_long\", \"unstable\"].indexOf(msg.room) !== -1;"
+        },
+        "additionalInfo": {
+          "layoutX": 1100,
+          "layoutY": 1179
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Phòng vắng lâu",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msg.room === \"idle_long\";"
+        },
+        "additionalInfo": {
+          "layoutX": 1380,
+          "layoutY": 1179
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbCreateAlarmNode",
+        "name": "Tạo ROOM_IDLE_LONG",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "ROOM_IDLE_LONG",
+          "severity": "INDETERMINATE",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return {room: msg.room};",
+          "propagate": false,
+          "propagateToOwner": false,
+          "propagateToTenant": false,
+          "useMessageAlarmData": false,
+          "overwriteAlarmDetails": false,
+          "dynamicSeverity": false,
+          "relationTypes": []
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 1155
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
+        "name": "Đóng ROOM_IDLE_LONG",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "ROOM_IDLE_LONG",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return metadata.prevAlarmDetails ? JSON.parse(metadata.prevAlarmDetails) : {};"
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 1208
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Có dữ liệu — Mất Sensor Node",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return typeof msg.node_online === \"boolean\";"
+        },
+        "additionalInfo": {
+          "layoutX": 1100,
+          "layoutY": 1284
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Mất Sensor Node",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msg.node_online === false;"
+        },
+        "additionalInfo": {
+          "layoutX": 1380,
+          "layoutY": 1284
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbCreateAlarmNode",
+        "name": "Tạo NODE_OFFLINE",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "NODE_OFFLINE",
+          "severity": "MAJOR",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return {node_online: msg.node_online};",
+          "propagate": false,
+          "propagateToOwner": false,
+          "propagateToTenant": false,
+          "useMessageAlarmData": false,
+          "overwriteAlarmDetails": false,
+          "dynamicSeverity": false,
+          "relationTypes": []
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 1260
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
+        "name": "Đóng NODE_OFFLINE",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "NODE_OFFLINE",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return metadata.prevAlarmDetails ? JSON.parse(metadata.prevAlarmDetails) : {};"
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 1313
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Có dữ liệu — AI bất thường",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msg.node_online === true && typeof msg.ai === \"string\"\n    && [\"n/a\", \"no-model\", \"no-sensor\", \"error\"].indexOf(msg.ai) === -1;"
+        },
+        "additionalInfo": {
+          "layoutX": 1100,
+          "layoutY": 1389
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "AI bất thường",
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "JS",
+          "jsScript": "return msg.ai === \"Abnormal\";"
+        },
+        "additionalInfo": {
+          "layoutX": 1380,
+          "layoutY": 1389
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbCreateAlarmNode",
+        "name": "Tạo AI_ABNORMAL",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "AI_ABNORMAL",
+          "severity": "WARNING",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return {label: msg.ai};",
+          "propagate": false,
+          "propagateToOwner": false,
+          "propagateToTenant": false,
+          "useMessageAlarmData": false,
+          "overwriteAlarmDetails": false,
+          "dynamicSeverity": false,
+          "relationTypes": []
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 1365
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
+        "name": "Đóng AI_ABNORMAL",
+        "configurationVersion": 0,
+        "configuration": {
+          "alarmType": "AI_ABNORMAL",
+          "scriptLang": "JS",
+          "alarmDetailsBuildJs": "return metadata.prevAlarmDetails ? JSON.parse(metadata.prevAlarmDetails) : {};"
+        },
+        "additionalInfo": {
+          "layoutX": 1670,
+          "layoutY": 1418
+        }
+      }
+    ],
+    "connections": [
+      {
+        "fromIndex": 0,
+        "toIndex": 1,
+        "type": "True"
+      },
+      {
+        "fromIndex": 1,
+        "toIndex": 2,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 2,
+        "toIndex": 7,
+        "type": "True"
+      },
+      {
+        "fromIndex": 7,
+        "toIndex": 8,
+        "type": "True"
+      },
+      {
+        "fromIndex": 8,
+        "toIndex": 9,
+        "type": "True"
+      },
+      {
+        "fromIndex": 8,
+        "toIndex": 10,
+        "type": "False"
+      },
+      {
+        "fromIndex": 2,
+        "toIndex": 15,
+        "type": "True"
+      },
+      {
+        "fromIndex": 15,
+        "toIndex": 16,
+        "type": "True"
+      },
+      {
+        "fromIndex": 16,
+        "toIndex": 17,
+        "type": "True"
+      },
+      {
+        "fromIndex": 16,
+        "toIndex": 18,
+        "type": "False"
+      },
+      {
+        "fromIndex": 2,
+        "toIndex": 27,
+        "type": "True"
+      },
+      {
+        "fromIndex": 27,
+        "toIndex": 28,
+        "type": "True"
+      },
+      {
+        "fromIndex": 28,
+        "toIndex": 29,
+        "type": "True"
+      },
+      {
+        "fromIndex": 28,
+        "toIndex": 30,
+        "type": "False"
+      },
+      {
+        "fromIndex": 2,
+        "toIndex": 11,
+        "type": "True"
+      },
+      {
+        "fromIndex": 11,
+        "toIndex": 12,
+        "type": "True"
+      },
+      {
+        "fromIndex": 12,
+        "toIndex": 13,
+        "type": "True"
+      },
+      {
+        "fromIndex": 12,
+        "toIndex": 14,
+        "type": "False"
+      },
+      {
+        "fromIndex": 2,
+        "toIndex": 23,
+        "type": "True"
+      },
+      {
+        "fromIndex": 23,
+        "toIndex": 24,
+        "type": "True"
+      },
+      {
+        "fromIndex": 24,
+        "toIndex": 25,
+        "type": "True"
+      },
+      {
+        "fromIndex": 24,
+        "toIndex": 26,
+        "type": "False"
+      },
+      {
+        "fromIndex": 2,
+        "toIndex": 3,
+        "type": "True"
+      },
+      {
+        "fromIndex": 3,
+        "toIndex": 4,
+        "type": "True"
+      },
+      {
+        "fromIndex": 4,
+        "toIndex": 5,
+        "type": "True"
+      },
+      {
+        "fromIndex": 4,
+        "toIndex": 6,
+        "type": "False"
+      },
+      {
+        "fromIndex": 2,
+        "toIndex": 19,
+        "type": "True"
+      },
+      {
+        "fromIndex": 19,
+        "toIndex": 20,
+        "type": "True"
+      },
+      {
+        "fromIndex": 20,
+        "toIndex": 21,
+        "type": "True"
+      },
+      {
+        "fromIndex": 20,
+        "toIndex": 22,
+        "type": "False"
+      },
+      {
+        "fromIndex": 2,
+        "toIndex": 31,
+        "type": "True"
+      },
+      {
+        "fromIndex": 31,
+        "toIndex": 32,
+        "type": "True"
+      },
+      {
+        "fromIndex": 32,
+        "toIndex": 33,
+        "type": "True"
+      },
+      {
+        "fromIndex": 32,
+        "toIndex": 34,
+        "type": "False"
+      },
+      {
+        "fromIndex": 9,
+        "toIndex": 35,
+        "type": "Created"
+      },
+      {
+        "fromIndex": 10,
+        "toIndex": 35,
+        "type": "Cleared"
+      },
+      {
+        "fromIndex": 35,
+        "toIndex": 36,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 36,
+        "toIndex": 37,
+        "type": "True"
+      },
+      {
+        "fromIndex": 37,
+        "toIndex": 38,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 1,
+        "toIndex": 39,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 39,
+        "toIndex": 40,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 2,
+        "toIndex": 49,
+        "type": "True"
+      },
+      {
+        "fromIndex": 49,
+        "toIndex": 50,
+        "type": "True"
+      },
+      {
+        "fromIndex": 50,
+        "toIndex": 51,
+        "type": "True"
+      },
+      {
+        "fromIndex": 50,
+        "toIndex": 52,
+        "type": "False"
+      },
+      {
+        "fromIndex": 2,
+        "toIndex": 45,
+        "type": "True"
+      },
+      {
+        "fromIndex": 45,
+        "toIndex": 46,
+        "type": "True"
+      },
+      {
+        "fromIndex": 46,
+        "toIndex": 47,
+        "type": "True"
+      },
+      {
+        "fromIndex": 46,
+        "toIndex": 48,
+        "type": "False"
+      },
+      {
+        "fromIndex": 1,
+        "toIndex": 41,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 41,
+        "toIndex": 42,
+        "type": "True"
+      },
+      {
+        "fromIndex": 42,
+        "toIndex": 43,
+        "type": "True"
+      },
+      {
+        "fromIndex": 42,
+        "toIndex": 44,
+        "type": "False"
+      }
+    ],
+    "ruleChainConnections": null
+  }
+}

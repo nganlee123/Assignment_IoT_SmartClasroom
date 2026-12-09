@@ -4,6 +4,10 @@
 #define I2C_SCL   12
 #define NEO_PIN   45      // on-board NeoPixel, 1 LED
 
+#ifndef LED2_RGB_PIN
+#define LED2_RGB_PIN 4    // A3 on Yolo UNO, external OhStem 4 LED RGB module
+#endif
+
 // ---- Sensors on the Grove ports: SET THESE FOR YOUR KIT ----
 // Either edit the defaults below or pass -DLIGHT_PIN=4 ... in platformio.ini build_flags.
 // -1 = not wired: the firmware then reports "sensor absent" (FLAG_LIGHT / FLAG_DIST cleared) and the
@@ -24,6 +28,10 @@
 #ifndef ECHO_PIN
 #define ECHO_PIN  7  // Cổng D4-D3
 #endif
+
+static_assert(LED2_RGB_PIN != I2C_SDA && LED2_RGB_PIN != I2C_SCL && LED2_RGB_PIN != NEO_PIN &&
+              LED2_RGB_PIN != LIGHT_PIN && LED2_RGB_PIN != TRIG_PIN && LED2_RGB_PIN != ECHO_PIN,
+              "LED2_RGB_PIN conflicts with a sensor or the onboard NeoPixel");
 
 #if LIGHT_PIN >= 11 && LIGHT_PIN <= 20
 #error "LIGHT_PIN is on ADC2 (GPIO11..20): it does not work together with Wi-Fi/ESP-NOW. Use GPIO1..10."
