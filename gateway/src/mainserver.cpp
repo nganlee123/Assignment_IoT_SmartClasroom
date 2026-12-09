@@ -111,10 +111,11 @@ static const char MAIN_PAGE[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 </div>
 
 <div class="card"><h2>Ngưỡng</h2><div class="cols" id="fields"></div>
- <p class="muted">Hiện diện: nền <b id="dbase">0</b> cm (0 = chưa hiệu chỉnh, dùng ngưỡng cố định). Ánh sáng: tối ADC <b id="ldark">-</b>, sáng ADC <b id="lbright">-</b>.</p>
+ <p class="muted">Hiện diện: nền <b id="dbase">0</b> cm (0 = chưa hiệu chỉnh, dùng ngưỡng cố định). Ánh sáng: tối ADC <b id="ldark">-</b>, sáng ADC <b id="lbright">-</b> <span id="lcal"></span>.<br>Phải đặt <b>cả hai</b> mức TỐI và SÁNG (mỗi mức đợi ~20 s cho số liệu ổn định). Module có thể cho ADC <i>giảm</i> khi sáng hơn: không sao, hệ thống tự nhận.</p>
  <button onclick="saveCfg()">💾 Lưu ngưỡng</button>
  <button class="sec" onclick="cal('dark')">Đặt mức TỐI (che cảm biến)</button>
  <button class="sec" onclick="cal('bright')">Đặt mức SÁNG</button>
+ <button class="sec" onclick="cal('reset_light')">↺ Đặt lại hiệu chỉnh ánh sáng</button>
  <button class="sec" onclick="cal('distance')">Đặt khoảng cách nền (phòng trống)</button>
 </div>
 
@@ -144,6 +145,8 @@ async function loadCfg(){
   F.forEach(f=>{$('f_'+f[0]).value=c[f[0]]});
   $('auto').checked=c.auto_mode; $('alerts').checked=c.alerts_enabled;
   $('dbase').innerText=c.dist_base_cm; $('ldark').innerText=c.light_dark_adc; $('lbright').innerText=c.light_bright_adc;
+  const un=c.light_dark_adc===0&&c.light_bright_adc===4095, half=!un&&(c.light_dark_adc===0||c.light_bright_adc===4095);
+  $('lcal').innerText=un?'(chưa hiệu chỉnh: ánh sáng = ADC/4095)':half?'(⚠ mới đặt một mức: hãy đặt nốt mức còn lại hoặc bấm Đặt lại)':'(đã hiệu chỉnh đủ hai mức)';
 }
 async function saveCfg(){const o={};F.forEach(f=>{o[f[0]]=parseFloat($('f_'+f[0]).value)}); o.idle_min=Math.round(o.idle_min);
   if(await post('/api/config',null,o)) loadCfg();}
@@ -346,7 +349,7 @@ void handleCalibrate()
 {
   if (!requireAuth()) return;
   String w = server.arg("what");
-  bool ok = (w == "dark") ? cfgCalibLight(false) : (w == "bright") ? cfgCalibLight(true) : (w == "distance") ? cfgCalibDistance() : false;
+  bool ok = (w == "dark") ? cfgCalibLight(false) : (w == "bright") ? cfgCalibLight(true) : (w == "distance") ? cfgCalibDistance() : (w == "reset_light") ? cfgResetLightCalib() : false;
   server.send(ok ? 200 : 409, "text/plain", ok ? "calibrated from the current 10-sample average" : "no valid reading yet (is the sensor wired and the node online?)");
 }
 

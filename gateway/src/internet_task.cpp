@@ -78,7 +78,7 @@ static void handleRpc(const String &topic, const byte *payload, unsigned len)
   } else if (!strcmp(method, "calibrate")) {
     const char *w = params.is<const char *>() ? params.as<const char *>() : "";
     bool ok = !strcmp(w, "dark") ? cfgCalibLight(false) : !strcmp(w, "bright") ? cfgCalibLight(true)
-            : !strcmp(w, "distance") ? cfgCalibDistance() : false;
+            : !strcmp(w, "distance") ? cfgCalibDistance() : !strcmp(w, "reset_light") ? cfgResetLightCalib() : false;
     out = ok ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"no valid reading\"}";
   } else if (!strcmp(method, "nodeSetPeriod")) {
     out = nodeSendCmd(CMD_SET_PERIOD, params.as<uint32_t>()) ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"node unknown\"}";

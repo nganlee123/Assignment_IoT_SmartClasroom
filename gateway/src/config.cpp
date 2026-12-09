@@ -155,6 +155,13 @@ bool cfgCalibLight(bool bright)
   return cfgApply(doc.as<JsonObjectConst>()) > 0;
 }
 
+bool cfgResetLightCalib()
+{
+  JsonDocument doc;
+  doc["light_dark_adc"] = 0; doc["light_bright_adc"] = 4095;
+  return cfgApply(doc.as<JsonObjectConst>()) > 0;
+}
+
 bool cfgCalibDistance()
 {
   float t, h, l, d;

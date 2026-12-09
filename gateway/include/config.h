@@ -42,3 +42,4 @@ bool   cfgConsumeDirty();                            // true once after every ch
 // Calibration helpers (use the current 10-sample averages). Return false when no valid reading exists.
 bool   cfgCalibLight(bool bright);
 bool   cfgCalibDistance();
+bool   cfgResetLightCalib();            // back to the factory range 0..4095 (higher ADC = brighter)
