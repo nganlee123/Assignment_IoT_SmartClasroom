@@ -3,182 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Smart Classroom Dashboard</title>
+<title>SmartClass · N06 Control Room</title>
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --text:#1c2430; --muted:#667085; --line:#e3e7ee; --accent:#0e8f91;
-          --ok:#12805c; --warn:#b26a00; --bad:#c0392b; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#12161c; --card:#1b212b; --text:#e8ecf2; --muted:#98a2b3; --line:#2b3340; --accent:#3cc0c2;
-            --ok:#4cc38a; --warn:#f0a93b; --bad:#ff6b5b; }
-  }
-  * { box-sizing:border-box; }
-  body { margin:0; padding:16px; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,sans-serif; }
-  h1 { font-size:20px; margin:0 0 12px; }
-  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
-  input,button { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--text); }
-  button { cursor:pointer; } button:hover { border-color:var(--accent); }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
-  .card small { color:var(--muted); display:block; }
-  .card b { font-size:22px; }
-  .charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:10px; margin-bottom:14px; }
-  .charts .card { height:210px; padding:8px; }
-  canvas { width:100%; height:100%; display:block; }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  th,td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); }
-  .pill { padding:1px 8px; border-radius:10px; border:1px solid var(--line); font-size:13px; }
-  .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
-  #status { color:var(--muted); }
-  #offline { display:none; background:var(--bad); color:#fff; padding:8px 12px; border-radius:8px; margin-bottom:12px; }
-  .note { color:var(--muted); font-size:12px; margin-top:8px; }
+  :root{--bg:#08111e;--panel:#0f1d2e;--line:#203852;--text:#e9f2fb;--muted:#8ea4bb;--cyan:#51d6d0;--blue:#68a9ff;--green:#61dfa4;--amber:#f4bd62;--red:#ff727d;--shadow:0 18px 45px rgba(0,0,0,.2)}
+  *{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--text);background:radial-gradient(circle at 80% -10%,#173652 0,transparent 35%),var(--bg);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,sans-serif}button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0}
+  .app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}.sidebar{padding:26px 18px;border-right:1px solid var(--line);background:rgba(8,17,30,.74)}.brand{display:flex;align-items:center;gap:11px;margin:0 8px 43px}.brand-mark{width:36px;height:36px;display:grid;place-items:center;border-radius:12px;color:#08202a;background:linear-gradient(135deg,var(--cyan),#6df5bc);font-size:20px;box-shadow:0 8px 20px rgba(81,214,208,.2)}.brand strong{display:block;font-size:15px;letter-spacing:.02em}.brand small{color:var(--muted);font-size:10px;letter-spacing:.18em;text-transform:uppercase}.nav-label{margin:0 12px 10px;color:#55708c;font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}nav a{display:flex;align-items:center;gap:12px;padding:12px;margin:3px 0;color:var(--muted);text-decoration:none;border-radius:11px}nav a.active,nav a:hover{color:var(--text);background:#152b43}nav a.active{box-shadow:inset 3px 0 var(--cyan)}.nav-icon{width:20px;text-align:center;font-size:17px}.side-note{position:absolute;bottom:24px;width:208px;padding:15px;color:var(--muted);background:linear-gradient(140deg,#132a40,#0f1d2e);border:1px solid var(--line);border-radius:15px;font-size:12px}.side-note b{display:block;margin-bottom:5px;color:var(--text);font-size:13px}
+  .main{min-width:0;padding:28px 34px 40px}.topbar{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;margin-bottom:29px}.eyebrow{margin:0 0 5px;color:var(--cyan);font-size:11px;font-weight:700;letter-spacing:.15em;text-transform:uppercase}h1{margin:0;font-size:30px;line-height:1.15;letter-spacing:-.03em}.subtitle{margin:8px 0 0;color:var(--muted)}.connection{display:flex;align-items:center;gap:9px;padding:8px 11px;border:1px solid var(--line);border-radius:11px;color:var(--muted);white-space:nowrap}.dot{width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 4px rgba(244,189,98,.12)}.dot.online{background:var(--green);box-shadow:0 0 0 4px rgba(97,223,164,.12)}
+  input,select{outline:0;background:#0b1828;border:1px solid #29435e;border-radius:8px;padding:8px 10px}input:focus,select:focus{border-color:var(--cyan)}.btn{padding:9px 14px;border-radius:8px;background:var(--cyan);color:#07202a;font-weight:700}.btn.secondary{background:#19334d;color:var(--text)}.btn:hover{filter:brightness(1.1)}#status{margin-left:auto;color:var(--muted);font-size:12px}#offline{display:none;margin:0 0 18px;padding:11px 14px;border:1px solid rgba(255,114,125,.35);border-radius:11px;color:#ffc1c5;background:rgba(104,23,38,.4)}
+  .section-head{display:flex;justify-content:space-between;align-items:end;margin:0 0 12px}.section-head h2{margin:0;font-size:16px}.section-head span{color:var(--muted);font-size:12px}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:27px}.metric,.panel{border:1px solid var(--line);background:linear-gradient(145deg,rgba(18,36,58,.95),rgba(13,26,43,.95));border-radius:15px;box-shadow:var(--shadow)}.metric{position:relative;overflow:hidden;padding:17px}.metric:after{content:"";position:absolute;width:80px;height:80px;right:-25px;top:-25px;border-radius:50%;background:var(--metric-color);opacity:.08}.metric-label{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}.metric-icon{color:var(--metric-color);font-size:17px}.metric-value{display:flex;align-items:baseline;gap:5px;margin:12px 0 5px}.metric-value b{font-size:28px;letter-spacing:-.04em}.metric-value span{color:var(--muted)}.metric-foot{color:var(--metric-color);font-size:11px}.metric-foot.neutral{color:var(--muted)}
+  .workspace{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,.8fr);gap:15px;margin-bottom:27px}.panel{padding:17px}.panel-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.panel-title h3{margin:0;font-size:14px}.panel-title small{color:var(--muted)}.chart-wrap{height:245px}canvas{display:block;width:100%;height:100%}.room-card{display:flex;flex-direction:column;justify-content:space-between;min-height:280px}.room-status{display:flex;align-items:center;gap:13px;padding:15px;border-radius:12px;background:#0b1b2b}.room-status .big-icon{display:grid;place-items:center;width:43px;height:43px;border-radius:12px;background:rgba(97,223,164,.12);color:var(--green);font-size:22px}.room-status b{display:block;font-size:17px}.room-status small{color:var(--muted)}.health{display:grid;grid-template-columns:100px 1fr;align-items:center;gap:15px;margin:16px 0}.health p{margin:0 0 5px}.health small{color:var(--muted)}.legend{display:flex;gap:15px;color:var(--muted);font-size:11px}.legend i{display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--cyan)}.legend i.blue{background:var(--blue)}.legend i.amber{background:var(--amber)}
+  .events-panel{padding:0;overflow:hidden}.events-head{display:flex;justify-content:space-between;align-items:center;padding:17px;border-bottom:1px solid var(--line)}.events-head h2{margin:0;font-size:16px}.events-tools{display:flex;gap:8px;align-items:center}.events-tools input{width:160px;padding:7px 10px;font-size:12px}.events-tools select{padding:7px;font-size:12px}.table-scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:730px;font-size:12px}th,td{padding:12px 17px;text-align:left;border-bottom:1px solid rgba(32,56,82,.65);white-space:nowrap}th{color:#66819b;font-size:10px;letter-spacing:.1em;text-transform:uppercase}td{color:#c9d7e5}tr:last-child td{border-bottom:0}.event-type{display:inline-flex;align-items:center;gap:7px}.event-type i{width:7px;height:7px;border-radius:50%;background:var(--amber)}.event-type i.danger{background:var(--red)}.event-type i.ok{background:var(--green)}.empty{padding:25px;color:var(--muted);text-align:center}.note{padding:13px 17px;color:#66819b;background:rgba(8,17,30,.25);font-size:11px}
+  @media(max-width:1000px){.app{grid-template-columns:70px minmax(0,1fr)}.sidebar{padding:22px 10px}.brand{justify-content:center;margin:0 0 35px}.brand-copy,.nav-label,nav a span,.side-note{display:none}nav a{justify-content:center}.main{padding:25px 20px 35px}}@media(max-width:720px){.topbar{display:block}.connection{display:inline-flex;margin-top:15px}.connect-panel{flex-wrap:wrap}#status{width:100%;margin:0}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace{grid-template-columns:1fr}h1{font-size:25px}}@media(max-width:450px){.main{padding:21px 13px}.metrics{gap:8px}.metric{padding:13px}.metric-value b{font-size:23px}.events-tools input{width:115px}}
+  .chart-wrap{height:360px}.legend i{background:#ff9b72}.panel-title{flex-wrap:wrap;gap:10px}
+.environment-state{padding:14px;border:1px solid var(--line);border-radius:12px;text-align:center;font-weight:700}
+  .state-ok{color:var(--green)!important}.state-warn{color:var(--amber)!important}.state-danger{color:var(--red)!important}.state-info{color:var(--muted)!important}
+  .event-type i.info{background:var(--muted)}.event-type i.warn{background:var(--amber)}
+  .events-head{flex-wrap:wrap;gap:12px}.events-tools{flex-wrap:wrap}button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+  @media(max-width:1000px){nav a .nav-icon{display:inline}}
+.device-strip{display:flex;flex-wrap:wrap;gap:10px 24px;margin:0 0 20px;color:var(--muted);font-size:12px}.device-strip code{overflow-wrap:anywhere}.config-panel{margin-bottom:26px}.config-panel table{min-width:620px}.config-panel .subtitle{margin-bottom:14px}.config-time{display:block;color:var(--muted);font-size:10px}
+.sync-status{margin:0 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:rgba(15,29,46,.7)}.sync-status #status{margin:0}
 </style>
 </head>
 <body>
-<h1>Smart Classroom: dashboard riêng (N06)</h1>
-<div class="bar">
-  <label>IP Gateway <input id="ip" size="16" placeholder="192.168.4.1"></label>
-  <button id="go">Kết nối</button>
-  <button id="csv">Xuất CSV sự kiện (giờ UTC)</button>
-  <button id="clear">Xóa sự kiện (trên trình duyệt)</button>
-  <span id="status">chưa kết nối</span>
-</div>
-<div id="offline">⚠️ Node cảm biến OFFLINE: các số liệu bên dưới là giá trị cuối cùng, không còn mới.</div>
-
-<div class="grid">
-  <div class="card"><small>Nhiệt độ (TB 10 mẫu)</small><b id="t">-</b> °C <span id="tl" class="pill"></span></div>
-  <div class="card"><small>Độ ẩm (TB 10 mẫu)</small><b id="h">-</b> % <span id="hl" class="pill"></span></div>
-  <div class="card"><small>Ánh sáng (% thang đã hiệu chỉnh)</small><b id="l">-</b> % <span id="ll" class="pill"></span></div>
-  <div class="card"><small>Khoảng cách (cm)</small><b id="d">-</b></div>
-  <div class="card"><small>Trạng thái phòng</small><b id="room">-</b></div>
-  <div class="card"><small>Môi trường</small><b id="env">-</b></div>
-  <div class="card"><small>AI</small><b id="ai">-</b></div>
-  <div class="card"><small>CoreIOT / Node</small><b id="cloud">-</b> / <b id="node">-</b></div>
-</div>
-
-<div class="charts">
-  <div class="card"><canvas id="c1"></canvas></div>
-  <div class="card"><canvas id="c2"></canvas></div>
-  <div class="card"><canvas id="c3"></canvas></div>
-</div>
-
-<div class="card">
-  <b style="font-size:16px">Lịch sử sự kiện</b>
-  <table><thead><tr><th>Thời gian</th><th>Loại</th><th>Chi tiết</th><th>T</th><th>H</th><th>Sáng %</th><th>Khoảng cách</th></tr></thead>
-  <tbody id="events"></tbody></table>
-  <div class="note">Sự kiện được gateway phát hiện và ghi lại (48 sự kiện gần nhất trong RAM, kèm giá trị cảm biến tại thời điểm đó), nên
-  vẫn có đủ khi đóng trang rồi mở lại. Trang này sao chép chúng vào bộ nhớ trình duyệt để lưu lâu hơn và xuất CSV.
-  Mất điện gateway thì RAM bị xóa; bản trong trình duyệt vẫn còn.</div>
-</div>
-
-<script>
-// No external library: this page also has to work when the PC is connected to the gateway's own access
-// point (192.168.4.1), where there is no internet and a CDN script would never load.
-const $ = id => document.getElementById(id);
-const POLL_MS = 3000, MAX_POINTS = 60;
-let timer = null, lastId = 0;
-let events = [];
-try { events = JSON.parse(localStorage.getItem('sc_events2') || '[]'); } catch (e) {}
-
-// ---- minimal line chart on <canvas> ----
-function mkChart(id, label, color) { return { cv:$(id), label, color, data:[] }; }
-function draw(c) {
-  const cv = c.cv, dpr = window.devicePixelRatio || 1;
-  const w = cv.clientWidth, h = cv.clientHeight;
-  if (!w || !h) return;
-  cv.width = w * dpr; cv.height = h * dpr;
-  const g = cv.getContext('2d'); g.scale(dpr, dpr);
-  const css = getComputedStyle(document.body);
-  const text = css.getPropertyValue('--muted'), line = css.getPropertyValue('--line');
-  g.font = '12px system-ui'; g.fillStyle = text; g.fillText(c.label, 8, 14);
-  const v = c.data.filter(x => x != null && isFinite(x));
-  const L = 38, R = 8, T = 24, B = 18;
-  g.strokeStyle = line; g.strokeRect(L, T, w - L - R, h - T - B);
-  if (v.length < 2) { g.fillText('chờ dữ liệu...', L + 10, T + 20); return; }
-  let lo = Math.min(...v), hi = Math.max(...v);
-  if (hi - lo < 1) { const m = (hi + lo) / 2; lo = m - 0.5; hi = m + 0.5; }
-  const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
-  g.fillStyle = text; g.textAlign = 'right';
-  g.fillText(hi.toFixed(1), L - 4, T + 10); g.fillText(lo.toFixed(1), L - 4, h - B);
-  g.textAlign = 'left';
-  g.strokeStyle = c.color; g.lineWidth = 2; g.beginPath();
-  let started = false;
-  c.data.forEach((val, i) => {
-    if (val == null || !isFinite(val)) { started = false; return; }   // gap while the node is offline
-    const x = L + (w - L - R) * i / (MAX_POINTS - 1);
-    const y = T + (h - T - B) * (1 - (val - lo) / (hi - lo));
-    if (!started) { g.moveTo(x, y); started = true; } else g.lineTo(x, y);
-  });
-  g.stroke();
-}
-const charts = [mkChart('c1','Nhiệt độ (°C)','#e4572e'), mkChart('c2','Độ ẩm (%)','#2e86e4'), mkChart('c3','Ánh sáng (%)','#d8a31a')];
-function push(c, v) { c.data.push(v); if (c.data.length > MAX_POINTS) c.data.shift(); draw(c); }
-window.addEventListener('resize', () => charts.forEach(draw));
-
-// ---- events ----
-function renderEvents() {
-  $('events').innerHTML = events.slice(0, 50).map(e =>
-    `<tr><td>${new Date(e.ts).toLocaleString('sv-SE')}</td><td>${esc(e.type)}</td><td>${esc(e.detail)}</td><td>${e.t}</td><td>${e.h}</td><td>${e.l}</td><td>${e.d}</td></tr>`).join('');
-}
-function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function save() { events = events.slice(0, 1000); try { localStorage.setItem('sc_events2', JSON.stringify(events)); } catch (x) {} }
-
-async function pullEvents(ip) {
-  const r = await fetch(`http://${ip}/events`, { cache:'no-store' });
-  const j = await r.json();
-  const max = j.events.length ? j.events[j.events.length - 1].id : 0;
-  if (max < lastId) lastId = 0;                      // gateway rebooted: ids restart
-  const now = Date.now();
-  for (const e of j.events) {
-    if (e.id <= lastId) continue;
-    // the gateway has no clock: wall time = now - (uptime now - uptime of the event)
-    const ts = new Date(now - (j.uptime_ms - e.ms)).toISOString();
-    events.unshift({ ts, type:e.type, detail:e.detail, t:e.t, h:e.h, l:e.l, d:e.d });
-  }
-  if (max) lastId = max;
-  save(); renderEvents();
-}
-
-function levelClass(l) { return l === 'normal' || l === 'ok' ? 'ok' : (l === 'danger' ? 'bad' : 'warn'); }
-const num = v => (v === -1 || v === '-1' || v === undefined) ? null : Number(v);
-
-async function poll() {
-  const ip = $('ip').value.trim();
-  try {
-    const r = await fetch(`http://${ip}/sensors`, { cache:'no-store' });
-    const d = await r.json();
-    const fresh = d.node_online;
-    $('offline').style.display = fresh ? 'none' : 'block';
-    $('t').textContent = d.temp; $('h').textContent = d.hum;
-    $('l').textContent = num(d.light_pct) === null ? 'không có' : d.light_pct;
-    $('d').textContent = num(d.dist) === null ? 'không có echo' : d.dist;
-    $('tl').textContent = d.temp_level; $('tl').className = 'pill ' + levelClass(d.temp_level);
-    $('hl').textContent = d.hum_level;  $('hl').className = 'pill ' + levelClass(d.hum_level);
-    $('ll').textContent = d.light_level; $('ll').className = 'pill ' + (d.light_level === 'ok' ? 'ok' : 'warn');
-    $('room').textContent = d.room; $('env').textContent = d.env; $('ai').textContent = d.ai;
-    $('cloud').textContent = d.cloud ? 'online' : 'offline';
-    $('node').textContent = fresh ? 'online' : 'OFFLINE';
-    // charts: leave a gap instead of drawing stale values while the node is offline
-    push(charts[0], fresh ? Number(d.temp) : null);
-    push(charts[1], fresh ? Number(d.hum) : null);
-    push(charts[2], fresh ? num(d.light_pct) : null);
-    await pullEvents(ip);
-    $('status').textContent = 'cập nhật ' + new Date().toLocaleTimeString();
-  } catch (e) {
-    $('status').textContent = 'lỗi kết nối: ' + e.message;
-  }
-}
-
-$('go').onclick = () => { try { localStorage.setItem('sc_ip', $('ip').value); } catch (e) {}
-  clearInterval(timer); poll(); timer = setInterval(poll, POLL_MS); };
-$('clear').onclick = () => { events = []; try { localStorage.removeItem('sc_events2'); } catch (e) {} renderEvents(); };
-$('csv').onclick = () => {
-  const q = s => '"' + String(s).replace(/"/g, '""') + '"';
-  const rows = [['timestamp','type','detail','temp','hum','light_pct','dist'], ...events.map(e => [e.ts,e.type,e.detail,e.t,e.h,e.l,e.d])];
-  const blob = new Blob([rows.map(r => r.map(q).join(',')).join('\n')], { type:'text/csv' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'events.csv'; a.click();
-};
-try { $('ip').value = localStorage.getItem('sc_ip') || ''; } catch (e) {}
-renderEvents(); charts.forEach(draw);
-</script>
-</body>
-</html>
+<div class="app"><aside class="sidebar"><div class="brand"><div class="brand-mark">⌁</div><div class="brand-copy"><strong>SmartClass</strong><small>Control room · N06</small></div></div><div class="nav-label">Workspace</div><nav><a class="active" href="#overview"><span class="nav-icon">▦</span><span>Tổng quan</span></a><a href="#events"><span class="nav-icon">◉</span><span>Sự kiện</span></a><a href="#analytics"><span class="nav-icon">⌁</span><span>Phân tích realtime</span></a></nav><div class="side-note"><b id="side-state">Chưa kết nối CoreIOT</b><span id="side-copy">Telemetry và cấu hình được đọc từ CoreIOT.</span></div></aside>
+<main class="main" id="overview"><header class="topbar"><div><p class="eyebrow">Smart classroom · monitoring</p><h1>Phòng học thông minh</h1><p class="subtitle">Theo dõi môi trường và các sự kiện theo thời gian thực.</p></div><div class="connection"><i class="dot" id="connection-dot"></i><span id="connection-label">Chưa kết nối</span></div></header>
+<div class="sync-status"><span id="status" role="status">Đang nhận dữ liệu từ server dashboard…</span></div>
+<div class="device-strip"><span>Gateway: <b id="gateway-name">—</b></span><span>Device ID: <code id="gateway-id">—</code></span><span id="source-note">Nhận diện bằng Device ID, không phụ thuộc IP gateway.</span></div>
+<div id="offline" role="status"></div>
+<div class="section-head"><h2>Chỉ số trung bình · tối đa 10 mẫu</h2><span id="last-update">Chưa có dữ liệu</span></div><section class="metrics"><article class="metric" style="--metric-color:#ff9b72"><div class="metric-label">Nhiệt độ <span class="metric-icon">◒</span></div><div class="metric-value"><b id="t">—</b><span>°C</span></div><div id="tl" class="metric-foot neutral">Đang chờ dữ liệu</div></article><article class="metric" style="--metric-color:#68a9ff"><div class="metric-label">Độ ẩm <span class="metric-icon">◌</span></div><div class="metric-value"><b id="h">—</b><span>%</span></div><div id="hl" class="metric-foot neutral">Đang chờ dữ liệu</div></article><article class="metric" style="--metric-color:#f4bd62"><div class="metric-label">Ánh sáng hiệu chỉnh <span class="metric-icon">☼</span></div><div class="metric-value"><b id="l">—</b><span>%</span></div><div id="ll" class="metric-foot neutral">Đang chờ dữ liệu</div></article><article class="metric" style="--metric-color:#61dfa4"><div class="metric-label">Khoảng cách TB <span class="metric-icon">⌁</span></div><div class="metric-value"><b id="d">—</b><span>cm</span></div><div class="metric-foot neutral">Cảm biến siêu âm</div></article></section>
+<section class="workspace" id="analytics"><article class="panel"><div class="panel-title"><h3>Biến thiên môi trường</h3><div class="legend"><span><i></i>Nhiệt độ</span><span><i class="blue"></i>Độ ẩm</span><span><i class="amber"></i>Ánh sáng</span></div></div><div class="chart-wrap"><canvas id="chart"></canvas></div></article><article class="panel room-card"><div class="panel-title"><h3>Trạng thái phòng</h3><small id="room">—</small></div><div class="room-status"><div class="big-icon" id="env-icon">?</div><div><b id="env">Đang chờ dữ liệu</b><small>AI: <span id="ai">—</span><br>Telemetry gateway: <span id="cloud">—</span><br>Node cảm biến: <span id="node">—</span></small></div></div><div class="health"><div class="environment-state"><span id="health-value">—</span></div><div><p><b>Đánh giá từ gateway</b></p><small id="health-copy">Kết nối CoreIOT để bắt đầu giám sát.</small></div></div><small class="subtitle">Lịch sử được lưu trên máy chạy dashboard, vẫn ghi nhận khi đóng tab nếu server tiếp tục chạy.</small></article></section>
+<section class="panel config-panel" id="configuration"><div class="section-head"><h2>Cấu hình board & trạng thái đồng bộ</h2></div><p id="config-status" class="subtitle">Chưa có cấu hình từ CoreIOT.</p><div class="table-scroll"><table><thead><tr><th>Thông số</th><th>Board đã báo áp dụng</th><th>Yêu cầu trên CoreIOT</th><th>Đối chiếu</th></tr></thead><tbody id="config-body"></tbody></table></div><p class="note">Giá trị board báo gần nhất thuộc client attributes; yêu cầu thuộc shared attributes. Hai giá trị khớp không đảm bảo board hiện online. Thời gian báo cấu hình được ghi cạnh mỗi giá trị.</p></section>
+<section class="panel events-panel" id="events"><div class="events-head"><h2>Phát hiện & ghi nhận sự kiện <span id="event-count" style="color:var(--cyan)">0</span></h2><div class="events-tools"><button class="btn secondary" id="csv" type="button">Xuất CSV</button><input id="search" placeholder="Tìm sự kiện..."><select id="filter"><option value="all">Tất cả</option><option value="danger">Cảnh báo</option><option value="ok">Bình thường</option><option value="info">Thông tin / chưa xác định</option></select></div></div><div class="table-scroll"><table><thead><tr><th>Thời gian telemetry</th><th>Gateway</th><th>Loại sự kiện</th><th>Chi tiết</th><th>Nhiệt độ</th><th>Độ ẩm</th><th>Sáng</th><th>Khoảng cách</th></tr></thead><tbody id="events-body"></tbody></table></div><div class="note" id="event-summary"></div><div class="note">Dashboard phát hiện trạng thái ban đầu và các chuyển trạng thái trong telemetry CoreIOT, lưu bền trên máy chạy dashboard (tối đa 10.000 sự kiện; bảng/CSV tải 1.000 sự kiện mới nhất của thiết bị đang chọn). Không phải nhật ký /events đầy đủ của board. Thời gian là timestamp telemetry CoreIOT; chuyển trạng thái giữa hai lần gửi có thể không quan sát được.</div><div class="note" id="storage-status" role="status"></div></section></main></div>
+<script src="app.js"></script></body></html>
