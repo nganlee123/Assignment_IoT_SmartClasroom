@@ -253,7 +253,6 @@ static const char SETTINGS_PAGE[] PROGMEM = R"rawliteral(<!DOCTYPE html>
  <button type="submit">Kết nối</button>
  <button type="button" id="back" onclick="window.location='/'">Quay lại</button>
 </form><p id="msg"></p>
-<p style="font-size:.8em">Chỉ Wi-Fi <b>2.4 GHz</b>, WPA2 thường (không dùng được mạng 5 GHz, WPA2-Enterprise, hoặc mạng bắt đăng nhập qua trình duyệt). Giữ nút BOOT 3 giây để xóa Wi-Fi đã lưu.</p>
 </div><script>
 const box=document.getElementById('msg');
 let miss=0, started=false;
@@ -262,10 +261,9 @@ function show(cls,title,body){box.innerHTML='<div class="st '+cls+'">'+title+'</
 function poll(){
   fetch('/wifi_status',{cache:'no-store'}).then(r=>r.json()).then(s=>{
     miss=0;
-    if(s.state==='connected')
-      show('','✅ Kết nối thành công','<div class="row">STA IP address: <b>'+esc(s.ip)+'</b></div>'
-        +'<div class="row"><a href="http://smartclassroom.local/">http://smartclassroom.local/</a></div>'
-        +'<small>Nối máy vào cùng mạng router rồi mở link trên. Wi-Fi của gateway sẽ tắt sau ít giây.</small>');
+    if(s.state==='connected'){
+      show('','✅ Kết nối thành công','<div class="row"><a href="http://'+esc(s.ip)+'/">http://'+esc(s.ip)+'/</a></div>');
+    }
     else if(s.state==='failed') show('','❌ Kết nối thất bại','<div class="row">'+esc(s.reason)+'</div>');
     else if(s.state==='connecting'||started){ show('','⏳ Đang kết nối...'); setTimeout(poll,1000); }
   }).catch(()=>{

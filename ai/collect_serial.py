@@ -7,15 +7,15 @@ Usage:  python collect_serial.py COM11 Normal 200
         python collect_serial.py /dev/ttyACM0 Hot 200 --skip 10
 
 Rules for data that train.py can evaluate honestly:
-  * Use label names WITHOUT spaces: Normal, Hot, LowLight, HighHumidity, Abnormal.
+  * Use label names WITHOUT spaces: Normal, Hot, LowLight, HighHumidity.
   * Record every class in at least 3 SEPARATE sessions (run the script again later, ideally on another
     day / other room conditions). Samples inside one session are strongly correlated: the gateway averages
     10 packets, so 200 samples are only ~20 independent ones. train.py splits by session for that reason.
   * The first --skip samples (default 10 = one full averaging window) of every session are thrown away:
     they still contain the previous condition, which would put wrong labels in the file.
   * Create each class by really producing the condition (hair dryer far away for Hot, covering the light
-    sensor for LowLight, breathing/steam for HighHumidity, waving a hand in front of the distance sensor for
-    Abnormal). Close the Serial Monitor first: only one program can open the port.
+    sensor for LowLight, breathing/steam for HighHumidity).
+    Close the Serial Monitor first: only one program can open the port.
 Output: data/sensor_data.csv  (header: temp,hum,light,dist,label,session)
 """
 import argparse, csv, os, time

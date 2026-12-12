@@ -81,8 +81,7 @@ SCENARIOS = [
     ("7. LOW_LIGHT (Thiếu sáng < 20%)", {"light_pct": 12}),
     ("8. HIGH_LIGHT (Ánh sáng chói > 90%)", {"light_pct": 95}),
     ("9. ROOM_IDLE_LONG (Phòng vắng lâu)", {"room": "idle_long"}),
-    ("10. AI_ABNORMAL (AI phát hiện bất thường)", {"ai": "Abnormal"}),
-    ("11. NODE_OFFLINE (Mất kết nối Sensor Node)", {"node_online": False}),
+    ("10. NODE_OFFLINE (Mất kết nối Sensor Node)", {"node_online": False}),
 ]
 
 try:

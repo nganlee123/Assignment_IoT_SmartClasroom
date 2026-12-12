@@ -24,14 +24,12 @@ def session(label):
     hum  = smooth(h0 + np.cumsum(rng.normal(0, .1, n)) + rng.normal(0, 1.0, n))
     lig  = smooth(l0 + rng.normal(0, 3, n))
     dist = smooth(d0 + rng.normal(0, 8, n))
-    if label == "Abnormal":     # vat the di chuyen lien tuc truoc cam bien khoang cach
-        dist = smooth(rng.choice([8, 25, 60, 150, 200], n) + rng.normal(0, 5, n), 10)
     s = slice(10, 10 + ROWS)     # bo vung bien cua convolve
     return pd.DataFrame({"temp": temp[s].round(1), "hum": hum[s].round(1),
                          "light": np.clip(lig[s], 0, 100).round(1), "dist": np.clip(dist[s], 2, 400).round(1)})
 
 rows = []
-for lab in ["Normal", "Hot", "HighHumidity", "LowLight", "Abnormal"]:
+for lab in ["Normal", "Hot", "HighHumidity", "LowLight"]:
     for k in range(SESSIONS_PER_CLASS):
         d = session(lab); d["label"] = lab; d["session"] = f"{lab}-SYN{k:02d}"
         rows.append(d)

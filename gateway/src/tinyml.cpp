@@ -1,5 +1,5 @@
 // TinyML classifier (T04), adapted from the LAB tinyml.cpp:
-//  * 4 inputs (temp, hum, light %, dist) standardised with MEAN/STD from training (model_meta.h)
+//  * 3 inputs (temp, hum, light %) standardised with MEAN/STD from training (model_meta.h)
 //  * N-class softmax output -> label string shared with the web page / CoreIOT
 //  * MicroMutableOpResolver instead of AllOpsResolver (much less flash)
 //  * reads data through getAverage4() (mutex) and deletes itself on a fatal error instead of return
@@ -86,10 +86,10 @@ void tiny_ml_task(void *pvParameters)
         if (!nodeOnline()) { setAi("n/a"); }
         else if (getAverage4(&t, &h, &l, &d))
         {
-            if (l < 0 || d < 0) {                          // the model was trained with all 4 sensors
+            if (l < 0) {                                       // the model needs the light sensor
                 setAi("no-sensor");
             } else {
-                float f[NUM_FEATURES] = {t, h, lightPct(l, cfgGet()), d};   // same features as collect_serial.py
+                float f[NUM_FEATURES] = {t, h, lightPct(l, cfgGet())};   // same features as train.py (dist is not used)
                 for (int i = 0; i < NUM_FEATURES; i++) input->data.f[i] = (f[i] - MEAN[i]) / STD[i];
 
                 uint32_t t0 = micros();

@@ -222,9 +222,13 @@ Các khu vực của trang `/`:
 
 ### Bước 5: Hiệu chỉnh (làm một lần sau khi đã nối cảm biến)
 Trong khu vực **Ngưỡng** của trang web:
-1. **Ánh sáng tối**: che kín quang trở, đợi ~20 giây (cho trung bình 10 mẫu ổn định), bấm **Đặt mức TỐI**.
-2. **Ánh sáng sáng**: để ở điều kiện ánh sáng phòng bình thường (hoặc sáng nhất muốn coi là 100 %), đợi ~20 giây, bấm **Đặt mức SÁNG**.
-   Ánh sáng khi đó hiển thị 0–100 % bất kể module sáng thì ADC tăng hay giảm. Đây là thang **tương đối, không phải lux**; muốn có lux, đo song song bằng ứng dụng đo lux
+
+Ba nút này **dạy hệ thống thế nào là tối, sáng, phòng trống** ở chỗ bạn đặt cảm biến. Mỗi nút lấy **trung bình 10 mẫu gần nhất (~20 giây)**, nên hãy tạo đúng điều kiện, đợi ~20 giây rồi mới bấm.
+1. **Ánh sáng tối**: che kín quang trở, đợi ~20 giây, bấm **Đặt mức TỐI**. Số ADC lúc đó thành mốc 0 %.
+2. **Ánh sáng sáng**: chiếu ánh sáng **mạnh hơn phòng bình thường** (đèn pin điện thoại, cửa sổ), đợi ~20 giây, bấm **Đặt mức SÁNG**. Số ADC lúc đó thành mốc 100 %.
+   (Nếu bấm SÁNG đúng ánh sáng phòng thì phòng luôn 100 %, vượt ngưỡng "Chói trên" 90 % và báo chói liên tục.)
+   Ánh sáng khi đó hiển thị 0–100 % bất kể module sáng thì ADC tăng hay giảm. **Phải đặt cả hai mức**: dòng cạnh hai mốc báo "đã hiệu chỉnh đủ hai mức" hoặc cảnh báo mới đặt một mức.
+   Nếu đặt nhầm (che mà hiện 100 %, hoặc kẹt ở 0 %), bấm **↺ Đặt lại hiệu chỉnh ánh sáng** rồi làm lại đúng thứ tự: che → TỐI, chiếu sáng → SÁNG. Ô **ADC thô** ở thẻ ánh sáng giúp kiểm tra: nó phải đổi khi che/chiếu. Đây là thang **tương đối, không phải lux**; muốn có lux, đo song song bằng ứng dụng đo lux
    trên điện thoại và ghi bảng quy đổi vào báo cáo.
 3. **Khoảng cách nền**: phòng trống, cảm biến siêu âm hướng vào vùng cần theo dõi, đợi ~20 giây, bấm **Đặt khoảng cách nền**. Từ đó "có người" khi khoảng cách nhỏ hơn
    *nền − biên* (biên mặc định 20 cm). Chưa hiệu chỉnh thì dùng ngưỡng cố định 100 cm.
@@ -262,14 +266,13 @@ Gateway chạy được ngay cả khi chưa có model (AI hiện `no-model`). Đ
 
 ### 7.1. Thu dữ liệu
 Gateway phải đang nhận dữ liệu từ node, đã hiệu chỉnh ánh sáng, và **đóng Serial Monitor**. Lớp (nhãn) **không có dấu cách**:
-`Normal`, `Hot`, `LowLight`, `HighHumidity`, `Abnormal`.
+`Normal`, `Hot`, `LowLight`, `HighHumidity`.
 ```powershell
 cd ai
 python collect_serial.py COM11 Normal 200
 python collect_serial.py COM11 Hot 200
 python collect_serial.py COM11 LowLight 200
 python collect_serial.py COM11 HighHumidity 200
-python collect_serial.py COM11 Abnormal 200
 ```
 | Lớp | Cách tạo điều kiện thật |
 |---|---|
@@ -277,7 +280,6 @@ python collect_serial.py COM11 Abnormal 200
 | Hot | máy sấy tóc thổi từ xa vào vùng cảm biến nhiệt (đừng đặt sát để khỏi hỏng cảm biến) |
 | LowLight | che quang trở |
 | HighHumidity | hơi nước/hơi thở gần DHT20 |
-| Abnormal | vẫy tay liên tục trước cảm biến siêu âm |
 
 Quy tắc để đánh giá có ý nghĩa:
 - Mỗi lớp thu **ít nhất 3 phiên riêng biệt** (chạy lại lệnh sau một khoảng thời gian, tốt nhất là buổi khác). Dữ liệu là trung bình trượt 10 mẫu, nên 200 mẫu chỉ tương đương ~20 mẫu độc lập.
@@ -285,9 +287,13 @@ Quy tắc để đánh giá có ý nghĩa:
 - Dữ liệu ghi vào `ai/data/sensor_data.csv` (cột `temp,hum,light,dist,label,session`). Đổi bộ lọc hay hiệu chỉnh ánh sáng thì phải thu lại.
 
 ### 7.2. Huấn luyện và nạp
+**Quan trọng:** hằng `CSV` ở đầu `ai/train.py` hiện trỏ tới `data/sensor_data_synthetic.csv` (dữ liệu **mô phỏng** do `gen_synthetic.py` sinh ra, 5 lớp x 5 phiên x 200 dòng).
+Dùng nó để thử pipeline khi chưa có cảm biến, nhưng **không đưa độ chính xác của nó vào báo cáo**. Khi đã thu dữ liệu thật, sửa dòng này thành `CSV = "data/sensor_data.csv"` rồi huấn luyện.
 ```powershell
 python train.py
 ```
+Muốn đánh giá thêm bằng cách giữ lại từng phiên (không cần TensorFlow, chỉ cần scikit-learn): `python cv_eval.py data\sensor_data.csv`.
+`ai/report.txt` đang có trong repo là kết quả trên dữ liệu mô phỏng; chạy lại trên dữ liệu thật sẽ ghi đè.
 Sinh ra `gateway/include/classroom_model.h`, `gateway/include/model_meta.h`, `ai/classroom_model.tflite` và `ai/report.txt` (cách chia tập, độ chính xác, ma trận nhầm lẫn, so với luật ngưỡng).
 Sau đó nạp lại gateway; log có `[AI] ready, arena used = ... bytes` và `[AI] <nhãn> (p=...) in N us`. Nếu `AllocateTensors() failed` thì tăng `kTensorArenaSize` trong `gateway/src/tinyml.cpp`.
 
@@ -365,7 +371,7 @@ Khi node offline, trang hiện banner đỏ và biểu đồ để trống thay 
 | Node mãi `[PAIR] no gateway answered` | gateway chưa bật, khác `ESPNOW_PAIR_KEY`, hai board build từ hai bản `shared_types.h` khác nhau, cách xa quá | bật gateway trước; kiểm tra cùng bản code; để hai board gần nhau |
 | Gateway in `[PAIR]` nhưng không có `[RX]` | khác phiên bản giao thức (`ver`) hoặc kích thước gói | nạp lại **cả hai** board từ cùng một bản mã nguồn |
 | `D=-1.0` liên tục | chưa nối/sai chân TRIG-ECHO, vật ngoài 3–200 cm, vật hấp thụ âm | kiểm tra dây (thử đổi TRIG/ECHO), đưa tay cách 20–50 cm |
-| Ánh sáng luôn 0 % hoặc 100 % | chưa hiệu chỉnh, hoặc module bị bão hòa | làm lại hiệu chỉnh tối/sáng (phần 5, bước 5); kiểm tra chân AO |
+| Ánh sáng luôn 0 % hoặc 100 %, hoặc che mà hiện 100 % | mới đặt một mức hiệu chỉnh, hoặc bấm TỐI/SÁNG sai tình huống, hoặc module bão hòa | bấm **↺ Đặt lại hiệu chỉnh ánh sáng**, làm lại: che → TỐI, chiếu mạnh → SÁNG (phần 5, bước 5); xem ô ADC thô có đổi không, nếu không thì kiểm tra chân AO |
 | Phòng luôn `idle_long` | cảm biến siêu âm không thấy người; chưa hiệu chỉnh nền | hiệu chỉnh khoảng cách nền; hướng lại cảm biến |
 | Môi trường luôn `attention` | độ ẩm phòng > 70 % hoặc nhiệt độ ngoài 22–28 °C | chỉnh ngưỡng trên web cho đúng phòng |
 | Trang web hỏi mật khẩu | `WEB_PASS` đã đặt | đăng nhập với `WEB_USER`/`WEB_PASS`, hoặc để `WEB_PASS` trống |

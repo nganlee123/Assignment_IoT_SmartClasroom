@@ -22,8 +22,9 @@ smart-classroom/
 │            espnow_rx.cpp internet_task.cpp ota.cpp tinyml.cpp
 ├── ai/                             # run on the PC
 │   ├── collect_serial.py           # gateway Serial -> labelled CSV (with session id)
-│   ├── train.py                    # CSV -> .tflite -> C headers + report.txt
-│   └── data/ sensor_data_lab.csv   # old 36-row lab file (reference only, not usable by train.py)
+│   ├── train.py                    # CSV -> .tflite -> C headers + report.txt (CSV constant = data/sensor_data_synthetic.csv for now)
+│   ├── gen_synthetic.py cv_eval.py # synthetic data to test the pipeline; leave-one-session-out evaluation (scikit-learn)
+│   └── data/ sensor_data_lab.csv sensor_data_synthetic.csv   # old 36-row lab file (not usable) / generated test data
 ├── tools/parse_logs.py             # Serial logs -> table for chapter 4 of the report
 ├── dashboard/index.html            # N06: own dashboard + event log + CSV export (no external libraries)
 ├── coreiot/README.md               # device, telemetry keys, shared attributes, RuleChain, notification, OTA package
@@ -54,7 +55,7 @@ YoloUNO definition; use the board id from your course template if you have one.
 ## Bring-up order (each step has a visible test)
 1. **Gateway alone**: AP `192.168.4.1` (SSID/password from `secrets.h`), open `/`, enter the router in `/settings`.
    The Wi-Fi is stored after the first successful connection, so a power cycle reconnects by itself.
-   BOOT = back to AP mode, hold BOOT 3 s = also forget the saved Wi-Fi. Wrong password -> AP after 10 s.
+   BOOT = back to AP mode, hold BOOT 3 s = also forget the saved Wi-Fi. The setup page shows the result (STA IP + `http://smartclassroom.local/`, or the reason for a failure); the access point stays on while the router is tried (AP+STA) and goes off ~25 s after a success. Wrong password -> back to AP-only after 20 s.
 2. **Sensor node alone**: Serial shows `[TX] seq=... T=... H=... L=... D=... Dmin=...`; NeoPixel blue blinking = looking
    for the gateway, green = delivering, red = no ACK, yellow blinking = DHT20 error, purple = firmware transfer.
 3. **ESP-NOW**: nothing to copy. The node pairs with the gateway by itself (`[PAIR] gateway ... on channel N` on the node,
@@ -62,10 +63,10 @@ YoloUNO definition; use the board id from your course template if you have one.
    `[LAT] ... delivery_us avg/min/max`. Switch the gateway between AP and router: the node re-pairs in ~2 s.
 4. **Web**: live data, auto mode, alerts, LEDs, thresholds, calibration (see below).
 5. **Calibrate** (needed once, from the web page): sensor covered -> "Dat muc TOI"; normal light -> "Dat muc SANG";
-   empty room -> "Dat khoang cach nen". Light is then shown as 0..100 % (a photoresistor module cannot give lux).
+   empty room -> "Dat khoang cach nen". Light is then shown as 0..100 % (a photoresistor module cannot give lux). Set BOTH light points; "Dat lai hieu chinh anh sang" restores the defaults.
 6. **CoreIOT**: fill the token in `secrets.h`. See `coreiot/README.md`.
 7. **Data + AI**: for each class record >= 3 separate sessions:
-   `python ai/collect_serial.py <port> Normal 200` (also Hot, LowLight, HighHumidity, Abnormal), then `python ai/train.py`
+   `python ai/collect_serial.py <port> Normal 200` (also Hot, LowLight, HighHumidity), then `python ai/train.py`
    and rebuild the gateway.
 8. **OTA** (T14): CoreIOT package (see `coreiot/README.md`) or the web page (`/update` gateway, `/update_node` node).
 9. **dashboard/index.html** (N06): open the file, enter the gateway IP, "Ket noi".
@@ -75,7 +76,7 @@ YoloUNO definition; use the board id from your course template if you have one.
 - **Compiles** with PlatformIO (espressif32 6.5.0 / Arduino-ESP32 2.0.14) for both boards; the TinyML path was also
   compiled with a stub model. Not yet run on hardware, so thresholds, calibration, OTA and the real ESP-NOW behaviour
   still need the bring-up above.
-- `ai/train.py` is syntax-checked only (TensorFlow/pandas were not installed here); there is no real dataset yet.
+- `ai/train.py` was only syntax-checked here (TensorFlow/pandas were not installed); a teammate ran it on **synthetic** data (`ai/report.txt`), so there is no real dataset and no model in the repo yet.
 - There are no automated tests. (An earlier version of this README claimed PC unit tests; none exist in the repo.)
 - Wiring, flashing, running, calibration, CoreIOT, AI, OTA and troubleshooting step by step (Vietnamese): `docs/HUONG_DAN.md`.
 - Everything that changed and why: `docs/CHANGES.md`.

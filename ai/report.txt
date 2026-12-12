@@ -1,23 +1,21 @@
-classes: {'Abnormal': 0, 'HighHumidity': 1, 'Hot': 2, 'LowLight': 3, 'Normal': 4}
+classes: {'HighHumidity': 0, 'Hot': 1, 'LowLight': 2, 'Normal': 3}
 split: session hold-out (>=3 sessions per class; test = last 25 % of sessions of each class)
-train rows: 4000, test rows: 1000
-test accuracy: 0.5960
+train rows: 1200, test rows: 400
+test accuracy: 0.9475
 confusion matrix (rows=true):
-[[196   0   0   0   4]
- [  0 200   0   0   0]
- [  0   0   0   0 200]
- [  0   0   0 200   0]
- [200   0   0   0   0]]
+[[100   0   0   0]
+ [ 21  79   0   0]
+ [  0   0 100   0]
+ [  0   0   0 100]]
               precision    recall  f1-score   support
 
-    Abnormal       0.49      0.98      0.66       200
-HighHumidity       1.00      1.00      1.00       200
-         Hot       0.00      0.00      0.00       200
-    LowLight       1.00      1.00      1.00       200
-      Normal       0.00      0.00      0.00       200
+HighHumidity       0.83      1.00      0.90       100
+         Hot       1.00      0.79      0.88       100
+    LowLight       1.00      1.00      1.00       100
+      Normal       1.00      1.00      1.00       100
 
-    accuracy                           0.60      1000
-   macro avg       0.50      0.60      0.53      1000
-weighted avg       0.50      0.60      0.53      1000
+    accuracy                           0.95       400
+   macro avg       0.96      0.95      0.95       400
+weighted avg       0.96      0.95      0.95       400
 
-threshold-rule accuracy on the same test rows = 0.800  (rule: temp>=30.0 -> Hot, hum>=70.0 -> HighHumidity, light<20.0% -> LowLight, else Normal; cannot detect Abnormal)
+threshold-rule accuracy on the same test rows = 0.740  (rule: temp>=30.0 -> Hot, hum>=70.0 -> HighHumidity, light<20.0% -> LowLight, else Normal)

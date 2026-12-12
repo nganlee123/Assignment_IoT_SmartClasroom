@@ -6,6 +6,8 @@ Tài liệu này ghi lại các thay đổi sau đợt đánh giá thiết kế 
 Cách kiểm chứng đã dùng: biên dịch cả hai firmware bằng PlatformIO (espressif32 6.5.0, Arduino-ESP32 2.0.14), có thêm một lần
 biên dịch nhánh TinyML với model giả. **Chưa chạy trên phần cứng** (xem mục 5).
 
+Cập nhật sau đợt đầu (nút đặt lại hiệu chỉnh ánh sáng, luồng kết nối Wi-Fi mới, dữ liệu mô phỏng cho AI) nằm ở mục **P3** cuối phần 3.
+
 ---
 
 ## 1. P0: để build và demo được
@@ -61,7 +63,8 @@ biên dịch nhánh TinyML với model giả. **Chưa chạy trên phần cứng
 ### P0-7. Ánh sáng: thang phần trăm đã hiệu chỉnh
 - **Vấn đề:** ngưỡng `LIGHT_LOW=1000/LIGHT_HIGH=3000` là số giả định trên ADC thô; không biết chiều đo của module quang trở; không có lux.
 - **Đã sửa:** `config.h/.cpp`, `levels.cpp`: ánh sáng = 0..100 % giữa hai điểm hiệu chỉnh (mức tối, mức sáng). Chiều đo tự suy ra từ hai điểm
-  nên module nào cũng đúng. Node đọc ADC 8 lần rồi lấy trung bình. Có nút hiệu chỉnh trên web và RPC `calibrate`.
+  nên module nào cũng đúng. Node đọc ADC 8 lần rồi lấy trung bình. Có nút hiệu chỉnh trên web và RPC `calibrate`
+  (`dark`, `bright`, `distance`, và `reset_light`, xem P3-1).
 - **Tác dụng:** ngưỡng "tối/chói" có nghĩa và đổi được; không phụ thuộc phân cực của module.
 - **Ảnh hưởng:** cần hiệu chỉnh một lần. Đây là thang tương đối, **không phải lux**; báo cáo phải nói rõ (hoặc đối chiếu với app đo lux).
   Telemetry có thêm `light_pct`; `light` thô vẫn còn.
@@ -116,7 +119,7 @@ biên dịch nhánh TinyML với model giả. **Chưa chạy trên phần cứng
   nhãn có dấu cách làm baseline bị bỏ qua im lặng; 10 mẫu đầu mỗi lần thu còn lẫn trạng thái cũ.
 - **Đã sửa:** `ai/collect_serial.py`: thêm cột `session`, bỏ `--skip` mẫu khởi động (mặc định 10), cấm nhãn có dấu cách.
   `ai/train.py`: chia theo **phiên** (khi mỗi lớp có ít nhất 3 phiên) hoặc theo **khối thời gian có khoảng đệm**; MEAN/STD chỉ tính trên tập huấn luyện;
-  baseline có đủ Hot/HighHumidity/LowLight/Normal và ghi rõ không phát hiện được Abnormal; báo cáo ghi cách chia, số mẫu độc lập ước tính.
+  baseline có đủ Hot/HighHumidity/LowLight/Normal; báo cáo ghi cách chia, số mẫu độc lập ước tính.
   Đặc trưng ánh sáng là `light_pct` (độc lập chiều đo). `tinyml.cpp` không suy luận khi node offline hoặc thiếu cảm biến.
 - **Tác dụng:** con số độ chính xác trong báo cáo có ý nghĩa; so sánh AI với luật ngưỡng công bằng (T04/T05).
 - **Ảnh hưởng:** định dạng CSV đổi (`light` là %, thêm `session`) nên **dữ liệu cũ không dùng được**; cần thu lại, mỗi lớp ≥ 3 phiên.
@@ -141,6 +144,7 @@ biên dịch nhánh TinyML với model giả. **Chưa chạy trên phần cứng
 ### P1-7. Wi-Fi được lưu
 - **Đã sửa:** `mainserver.cpp`: lưu SSID/mật khẩu vào NVS **sau khi kết nối thành công**; khởi động lại thì tự nối lại router. Nút BOOT: nhấn = về AP,
   giữ 3 giây = xóa Wi-Fi đã lưu. Mất router giữa chừng thì tự chờ và kết nối MQTT lại (`isWifiConnected` giờ là `volatile`).
+  Luồng nhập Wi-Fi trên trang `/settings` được làm lại ở P3-2.
 - **Tác dụng:** mất điện không phải nhập lại; demo OTA/CoreIOT bớt rủi ro.
 - **Ảnh hưởng:** AP không còn xuất hiện sau khi khởi động nếu đã lưu Wi-Fi; muốn quay lại AP thì nhấn BOOT.
 
@@ -162,7 +166,7 @@ biên dịch nhánh TinyML với model giả. **Chưa chạy trên phần cứng
 
 ---
 
-## 3. P2: độ bền và chất lượng báo cáo
+## 3. P2 và P3: độ bền, chất lượng báo cáo, cập nhật sau đợt đầu
 
 | Mục | Vấn đề | Đã sửa | Tác dụng | Ảnh hưởng |
 |---|---|---|---|---|
@@ -174,6 +178,45 @@ biên dịch nhánh TinyML với model giả. **Chưa chạy trên phần cứng
 | P2-6 Tài liệu | Thiếu bảng F-ánh xạ T, thiếu hướng dẫn OTA/RPC | `docs/FEATURES.md`, `docs/EVIDENCE.md`, `coreiot/README.md` cập nhật (khóa telemetry, shared attributes, RPC, OTA, luật mới) | Khớp mẫu báo cáo | JSON export dashboard/RuleChain **chưa có**, phải xuất từ CoreIOT sau khi dựng |
 | P2-7 Bảo mật mức lab | Mật khẩu AP cố định, `/connect` không xác thực | `AP_PASS`/`WEB_PASS` trong `secrets.h`; Basic auth cho trang và thao tác ghi; Wi-Fi qua POST | Giảm nguy cơ ở phòng lab chung | `WEB_PASS` mặc định để trống (không bảo vệ) cho dễ demo |
 
+### P3. Cập nhật sau đợt đầu (khi chạy thử và gộp nhánh)
+
+#### P3-1. Hiệu chỉnh ánh sáng: nút đặt lại và dòng trạng thái
+- **Vấn đề:** hai mốc mặc định là tối = 0, sáng = 4095 (giả định ADC càng cao càng sáng). Nếu chỉ bấm "Đặt mức TỐI" với module có ADC **giảm** khi sáng hơn,
+  mọi ánh sáng mạnh hơn mốc tối cho số âm và bị cắt về 0 %: ánh sáng hiện 0 % mãi và không có cách quay lại trạng thái đầu.
+- **Đã sửa:** `config.h/.cpp`: `cfgResetLightCalib()` đưa hai mốc về 0 và 4095. `mainserver.cpp`: nút **↺ Đặt lại hiệu chỉnh ánh sáng**
+  (`POST /api/calibrate?what=reset_light`), thêm dòng trạng thái cạnh hai mốc ("chưa hiệu chỉnh", "mới đặt một mức", "đã hiệu chỉnh đủ hai mức") và
+  lời nhắc phải đặt cả hai mức. `internet_task.cpp`: RPC `calibrate` nhận thêm `"reset_light"`.
+- **Tác dụng:** thoát được tình trạng kẹt 0 % hoặc 100 %; nhìn thấy ngay hiệu chỉnh đã đủ chưa.
+- **Ảnh hưởng:** sau khi đặt lại phải hiệu chỉnh lại cả hai mức. Nút TỐI phải bấm lúc **che kín**, nút SÁNG lúc **sáng hơn mức phòng bình thường**
+  (nếu bấm SÁNG đúng ánh sáng phòng thì phòng luôn là 100 %, vượt ngưỡng "Chói trên" 90 % và báo chói liên tục). Số hiển thị là trung bình 10 mẫu nên
+  đợi khoảng 20 giây trước khi bấm và trước khi đọc.
+
+#### P3-2. Kết nối Wi-Fi trên trang `/settings` hiện được kết quả
+- **Vấn đề:** bấm Kết nối thì gateway chuyển sang STA và **tắt ngay Wi-Fi của chính nó**; điện thoại/laptop mất kết nối nên trang đứng ở "Connecting...." dù thành công hay thất bại;
+  không biết lý do khi thất bại; hạn chờ 10 giây quá ngắn cho router chậm.
+- **Đã sửa:** `mainserver.cpp`:
+  - Thử router ở chế độ **AP+STA** (AP vẫn bật). Thêm `GET /wifi_status` trả `state` (`connecting|connected|failed|ap`), `reason`, `ip`, `ssid`.
+    Trang hiện ⏳ đang kết nối, ✅ thành công kèm **STA IP address** và link `http://smartclassroom.local/`, hoặc ❌ thất bại kèm lý do.
+  - Lý do lấy từ mã ngắt kết nối của Wi-Fi driver (sai mật khẩu, không thấy mạng, router từ chối...), cũng in trên Serial: `[WIFI] disconnected, reason=N`.
+  - Hạn chờ 20 giây. Thành công: AP giữ thêm khoảng 25 giây (`AP_GRACE_MS`) để trang đọc được kết quả rồi tắt, chỉ còn STA, ESP-NOW và mDNS được khởi tạo lại.
+    Thất bại: bỏ phần STA, **không khởi động lại AP** nên máy đang nối vẫn giữ kết nối.
+  - mDNS `smartclassroom.local`; quét mọi kênh và chọn router sóng mạnh nhất; `WiFi.persistent(false)` (thông tin Wi-Fi do `saveWifi()` lưu).
+- **Tác dụng:** biết ngay kết nối được hay không và vì sao; vào trang gateway sau khi nối router không cần dò IP.
+- **Ảnh hưởng:** khi nối router, AP có thể phải đổi sang kênh của router nên máy đang nối vào AP có thể rớt vài giây (trang tự thử lại khoảng 40 giây).
+  `smartclassroom.local` cần hệ điều hành hỗ trợ mDNS. ESP32-S3 chỉ bắt được **2.4 GHz, WPA2 thường**: mạng 5 GHz, WPA3-only, WPA2-Enterprise hoặc mạng
+  bắt đăng nhập qua trình duyệt (Wi-Fi trường) sẽ thất bại. **Chưa thử trên board thật**; JavaScript của trang chỉ qua kiểm tra cú pháp.
+
+#### P3-3. AI: dữ liệu mô phỏng và đánh giá chéo (bạn Ngan)
+- **Thêm:** `ai/gen_synthetic.py` (sinh `data/sensor_data_synthetic.csv`: 5 lớp x 5 phiên x 200 dòng = 5000 dòng, có làm mượt trung bình trượt 10 mẫu),
+  `ai/cv_eval.py` (đánh giá chéo giữ lại từng phiên, dùng scikit-learn, không cần TensorFlow), `ai/report.txt` (kết quả `train.py`), và `train.py` đổi hằng `CSV` sang file mô phỏng.
+- **Tác dụng:** chạy thử toàn bộ pipeline huấn luyện khi chưa có cảm biến.
+- **Ảnh hưởng:** **đây không phải dữ liệu đo thật nên con số độ chính xác không được đưa vào báo cáo như kết quả của hệ thống.** `ai/report.txt` đang là kết quả trên dữ liệu mô phỏng
+  (độ chính xác kiểm thử 0.596, thấp hơn luật ngưỡng 0.800). Khi có dữ liệu thật phải đổi `CSV` về
+  `data/sensor_data.csv` trong `train.py` và chạy lại. `classroom_model.h` và `model_meta.h` chưa nằm trong repo, nên gateway vẫn hiện `no-model` cho tới khi bạn sinh và build lại.
+
+#### P3-4. Kho mã
+- `ai/.venv` (môi trường Python ảo, 450 file khoảng 7 MB) bị commit nhầm trong `25eb81f`; đã bỏ khỏi git và thêm `.venv/` vào `.gitignore`. Lịch sử cũ vẫn còn bản đó.
+
 ---
 
 ## 4. Tổng hợp những thay đổi không tương thích ngược
@@ -182,7 +225,7 @@ biên dịch nhánh TinyML với model giả. **Chưa chạy trên phần cứng
 2. **Bảng partition mới**: nạp bằng USB một lần cho cả hai board.
 3. **AI**: định dạng CSV, đặc trưng ánh sáng (`light_pct`) và bộ lọc EMA đều đổi, nên phải **thu lại dữ liệu** và huấn luyện lại.
 4. **Ngưỡng mặc định** đổi theo đặc tả; mô tả `env`, `room` có giá trị mới (`unknown`, `node_offline`, `no_sensor`).
-5. **API web**: `/toggle` và `/connect` là POST; `/sensors` thêm nhiều trường (`light_pct`, `node_online`, `rx`, `lost`, `link_rssi`, `fw`...); thêm `/events`, `/api/config`, `/api/calibrate`, `/update`, `/update_node`.
+5. **API web**: `/toggle` và `/connect` là POST; `/sensors` thêm nhiều trường (`light_pct`, `node_online`, `rx`, `lost`, `link_rssi`, `fw`...); thêm `/events`, `/api/config`, `/api/calibrate` (`dark|bright|distance|reset_light`), `/wifi_status`, `/update`, `/update_node`.
 6. **Telemetry**: thêm `light_pct`, `node_online`, `alerts_enabled`, `auto_mode`, `fw_version`, `loss_pct`, `link_rssi`, `node_fw`; khóa cảm biến vắng mặt khi node offline.
 7. **`secrets.h`** có thêm `AP_SSID`, `AP_PASS`, `WEB_USER`, `WEB_PASS`.
 
@@ -191,9 +234,9 @@ biên dịch nhánh TinyML với model giả. **Chưa chạy trên phần cứng
 | Đã làm | Chưa làm (cần bạn kiểm tra trên phần cứng) |
 |---|---|
 | Biên dịch `sensor_node` và `gateway` thành công (PlatformIO, core 2.0.14); nhánh TinyML biên dịch với model giả | Chạy trên board thật: ghép cặp, đổi kênh AP ↔ STA, mất gói, RSSI promiscuous |
-| `tools/parse_logs.py` chạy đúng trên log mẫu; `train.py`/`collect_serial.py` qua kiểm tra cú pháp | `train.py` chưa chạy (thiếu TensorFlow/pandas), chưa có dữ liệu thật |
+| `tools/parse_logs.py` chạy đúng trên log mẫu; `train.py`/`collect_serial.py` qua kiểm tra cú pháp; JavaScript của các trang web qua `node --check` | `train.py` chưa chạy trên máy này (thiếu TensorFlow/pandas); bạn Ngan đã chạy trên **dữ liệu mô phỏng** (`ai/report.txt`), chưa có dữ liệu thật và chưa có model trong repo |
 | | OTA qua CoreIOT, OTA web, relay OTA sang node, rollback: chưa thử |
-| | Giao diện web và dashboard chưa mở với firmware thật |
+| | Giao diện web, luồng Wi-Fi AP+STA mới (P3-2) và dashboard chưa mở với firmware thật |
 | | Giao thức MQTT/RPC/attributes chưa thử với CoreIOT thật (theo tài liệu ThingsBoard) |
 
 ## 6. Việc bạn cần làm tiếp
@@ -201,11 +244,11 @@ biên dịch nhánh TinyML với model giả. **Chưa chạy trên phần cứng
 2. Nạp USB cả hai board, theo thứ tự trong `README.md`, rồi **hiệu chỉnh** ánh sáng và khoảng cách nền.
 3. Thu dữ liệu AI: mỗi lớp ≥ 3 phiên, nhãn không có dấu cách; chạy `train.py`.
 4. Dựng dashboard và RuleChain trên CoreIOT theo `coreiot/README.md`, xuất JSON vào `coreiot/`.
-5. Quay minh chứng theo `docs/EVIDENCE.md`; ghi phạm vi dùng AI trong báo cáo; mỗi thành viên có commit riêng (kho hiện chỉ có một commit gốc).
+5. Quay minh chứng theo `docs/EVIDENCE.md`; ghi phạm vi dùng AI trong báo cáo; mỗi thành viên có commit riêng (kho đã có commit của nhiều người; kiểm tra lại cho mọi thành viên trước khi nộp).
 
 ## 7. Giới hạn còn lại
 - Gói ESP-NOW không mã hóa, không chống phát lại; khóa ghép cặp chỉ xác thực lúc ghép.
 - Siêu âm V3: trang OhStem ghi 3–200 cm ở phần mô tả và 3–400 cm ở bảng thông số; code dùng 3–200 cm, cần đo lại.
-- Chế độ AP rồi STA của LAB4 được giữ nguyên (AP biến mất khi nối router). Dùng `WIFI_AP_STA` sẽ giữ cả hai nhưng là thay đổi thiết kế lớn hơn.
+- Chế độ AP rồi STA của LAB4 vẫn giữ: khi nối router thành công AP tắt sau khoảng 25 giây (trong lúc thử và 25 giây đó dùng AP+STA, xem P3-2). Muốn có cả hai lâu dài phải đổi thiết kế.
 - Thang ánh sáng là phần trăm, không phải lux.
 - Log sự kiện trong RAM, không lưu bền.

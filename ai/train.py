@@ -20,9 +20,10 @@ import re
 import numpy as np
 import pandas as pd
 
-CSV = "data/sensor_data_synthetic.csv"
+CSV = "data/sensor_data.csv"
 OUT_DIR = "../gateway/include"
-FEATURES = ["temp", "hum", "light", "dist"]     # light = calibrated percentage printed by the gateway
+CSV_COLS = ["temp", "hum", "light", "dist", "label"]   # columns written by collect_serial.py
+FEATURES = ["temp", "hum", "light"]             # light = calibrated percentage; dist is NOT a feature: it depends on where the wall is
 SEED = 1
 AVG_N = 10                                      # gateway averaging window (gateway/include/sensor_avg.h)
 
@@ -63,8 +64,7 @@ def main():
     from sklearn.metrics import confusion_matrix, classification_report
 
     df = pd.read_csv(CSV)
-    cols = FEATURES + ["label"]
-    assert list(df.columns[:5]) == cols, f"unexpected columns: {list(df.columns)}"
+    assert list(df.columns[:5]) == CSV_COLS, f"unexpected columns: {list(df.columns)}"
     labels = sorted(df["label"].unique())
     lab2id = {l: i for i, l in enumerate(labels)}
     print("classes:", lab2id)
@@ -109,22 +109,21 @@ def main():
     # --- baseline: fixed-threshold rule on the SAME test rows, over all classes present ---
     baseline = ""
     names = {norm(l): l for l in labels}
-    if set(names) <= {"normal", "hot", "highhumidity", "lowlight", "abnormal"} and "normal" in names:
+    if set(names) <= {"normal", "hot", "highhumidity", "lowlight"} and "normal" in names:
         def rule(row):
-            t, h, l, d = row
+            t, h, l = row
             if t >= T_WARNING and "hot" in names: return "hot"
             if h >= H_HUMID and "highhumidity" in names: return "highhumidity"
             if 0 <= l < LIGHT_LOW_PCT and "lowlight" in names: return "lowlight"
-            return "normal"                         # a threshold rule has no notion of "abnormal"
+            return "normal"
         raw_te = X[te]
         rp = np.array([lab2id[names[rule(r)]] for r in raw_te])
         bacc = float((rp == yte).mean())
         baseline = (f"threshold-rule accuracy on the same test rows = {bacc:.3f}  "
-                    f"(rule: temp>={T_WARNING} -> Hot, hum>={H_HUMID} -> HighHumidity, light<{LIGHT_LOW_PCT}% -> LowLight, else Normal"
-                    f"{'; cannot detect Abnormal' if 'abnormal' in names else ''})")
+                    f"(rule: temp>={T_WARNING} -> Hot, hum>={H_HUMID} -> HighHumidity, light<{LIGHT_LOW_PCT}% -> LowLight, else Normal)")
         print(baseline)
     else:
-        baseline = "baseline skipped: label names not in {Normal, Hot, HighHumidity, LowLight, Abnormal}"
+        baseline = "baseline skipped: label names not in {Normal, Hot, HighHumidity, LowLight}"
         print(baseline)
 
     # --- export: fully float32 model (no quantisation) so tinyml.cpp can use input->data.f ---

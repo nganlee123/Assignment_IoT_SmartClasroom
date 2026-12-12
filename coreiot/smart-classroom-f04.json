@@ -776,68 +776,6 @@
           "layoutX": 1670,
           "layoutY": 1313
         }
-      },
-      {
-        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
-        "name": "Có dữ liệu — AI bất thường",
-        "configurationVersion": 0,
-        "configuration": {
-          "scriptLang": "JS",
-          "jsScript": "return msg.node_online === true && typeof msg.ai === \"string\"\n    && [\"n/a\", \"no-model\", \"no-sensor\", \"error\"].indexOf(msg.ai) === -1;"
-        },
-        "additionalInfo": {
-          "layoutX": 1100,
-          "layoutY": 1389
-        }
-      },
-      {
-        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
-        "name": "AI bất thường",
-        "configurationVersion": 0,
-        "configuration": {
-          "scriptLang": "JS",
-          "jsScript": "return msg.ai === \"Abnormal\";"
-        },
-        "additionalInfo": {
-          "layoutX": 1380,
-          "layoutY": 1389
-        }
-      },
-      {
-        "type": "org.thingsboard.rule.engine.action.TbCreateAlarmNode",
-        "name": "Tạo AI_ABNORMAL",
-        "configurationVersion": 0,
-        "configuration": {
-          "alarmType": "AI_ABNORMAL",
-          "severity": "WARNING",
-          "scriptLang": "JS",
-          "alarmDetailsBuildJs": "return {label: msg.ai};",
-          "propagate": false,
-          "propagateToOwner": false,
-          "propagateToTenant": false,
-          "useMessageAlarmData": false,
-          "overwriteAlarmDetails": false,
-          "dynamicSeverity": false,
-          "relationTypes": []
-        },
-        "additionalInfo": {
-          "layoutX": 1670,
-          "layoutY": 1365
-        }
-      },
-      {
-        "type": "org.thingsboard.rule.engine.action.TbClearAlarmNode",
-        "name": "Đóng AI_ABNORMAL",
-        "configurationVersion": 0,
-        "configuration": {
-          "alarmType": "AI_ABNORMAL",
-          "scriptLang": "JS",
-          "alarmDetailsBuildJs": "return metadata.prevAlarmDetails ? JSON.parse(metadata.prevAlarmDetails) : {};"
-        },
-        "additionalInfo": {
-          "layoutX": 1670,
-          "layoutY": 1418
-        }
       }
     ],
     "connections": [
@@ -1045,26 +983,6 @@
         "fromIndex": 39,
         "toIndex": 40,
         "type": "Success"
-      },
-      {
-        "fromIndex": 2,
-        "toIndex": 49,
-        "type": "True"
-      },
-      {
-        "fromIndex": 49,
-        "toIndex": 50,
-        "type": "True"
-      },
-      {
-        "fromIndex": 50,
-        "toIndex": 51,
-        "type": "True"
-      },
-      {
-        "fromIndex": 50,
-        "toIndex": 52,
-        "type": "False"
       },
       {
         "fromIndex": 2,

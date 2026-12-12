@@ -52,7 +52,6 @@ RuleChain; before this it only silenced the `alert` key.
 | Too dark | `msg.light_pct !== undefined && msg.light_pct < Number(metadata.shared_light_low_pct)` | create alarm `LOW_LIGHT` |
 | Danger event | `msg.alert !== undefined` | alarm + notification |
 | Room idle for long | `msg.room == 'idle_long'` | save event |
-| AI abnormal | `msg.ai == 'Abnormal'` | alarm |
 | Node lost | `msg.node_online === false` | alarm `NODE_OFFLINE` |
 
 Notes: `light_pct` is absent when the sensor is not wired (no false "too dark"); `idle_long`/`ai` arrive on every
@@ -72,7 +71,7 @@ arrived (the "thoi gian gui notification" row in the report's measurement sectio
 | `getConfig` | - | returns the effective configuration |
 | `getLedStatus` | - | returns boolean `led1`, `led2`, and `led2_available`. LED2 reflects the last state reported by the Sensor Node while online. |
 | `setLed` | `{ "led": 1, "state": true }` | manual mode only. With `led: 2`, a successful reply queues the request for the Sensor Node. |
-| `calibrate` | `"dark"`, `"bright"`, `"distance"` | uses the current 10-sample average |
+| `calibrate` | `"dark"`, `"bright"`, `"distance"`, `"reset_light"` | the first three use the current 10-sample average; `reset_light` restores the factory light range (0..4095) |
 | `nodeSetPeriod` | milliseconds (1000..60000) | sampling period of the sensor node |
 | `nodeReboot`, `reboot` | - | restart node / gateway |
 
