@@ -1,17 +1,12 @@
 #ifndef __TINY_ML__
 #define __TINY_ML__
 
+// Only the task entry point is public. The TensorFlow Lite headers are included inside tinyml.cpp and only
+// when ai/train.py has generated classroom_model.h + model_meta.h, so the firmware also builds (and the
+// rest of the system works) before a model exists.
 #include <Arduino.h>
 #include "global.h"
 
-#include <TensorFlowLite_ESP32.h>
-#include "tensorflow/lite/micro/micro_mutable_op_resolver.h"
-#include "tensorflow/lite/micro/micro_error_reporter.h"
-#include "tensorflow/lite/micro/micro_interpreter.h"
-#include "tensorflow/lite/micro/system_setup.h"
-#include "tensorflow/lite/schema/schema_generated.h"
-
-void setupTinyML();
 void tiny_ml_task(void *pvParameters);
 
 #endif

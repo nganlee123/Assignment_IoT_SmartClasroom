@@ -39,6 +39,16 @@ void addSample(const SensorPacket &p)
   xSemaphoreGive(xSensorMutex);
 }
 
+// After the node was offline the old window is stale: start a fresh one so averages/AI/CoreIOT never
+// mix pre-outage and post-outage readings.
+void clearSamples()
+{
+  xSemaphoreTake(xSensorMutex, portMAX_DELAY);
+  buf_idx = 0; buf_count = 0;
+  glob_light = -1; glob_dist = -1;
+  xSemaphoreGive(xSensorMutex);
+}
+
 bool getAverage4(float *t, float *h, float *l, float *d)
 {
   xSemaphoreTake(xSensorMutex, portMAX_DELAY);

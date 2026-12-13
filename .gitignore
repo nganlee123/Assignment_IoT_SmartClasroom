@@ -3,3 +3,4 @@
 __pycache__/
 gateway/include/secrets.h
 ai/classroom_model.tflite
+.venv/

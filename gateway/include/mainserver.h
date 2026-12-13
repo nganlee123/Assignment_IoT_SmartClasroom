@@ -6,23 +6,17 @@
 #include "global.h"
 
 #define LED1_PIN 48
-#define LED2_PIN 41
 #define BOOT_PIN 0
-//extern WebServer server;
-
-//extern bool isAPMode;
-
-
-
-
-String mainPage();
-String settingsPage();
 
 void startAP();
 void setupServer();
 void connectToWiFi();
 
-void espnowReinit();   // defined in espnow_rx.cpp
+// Manual LED control (web / CoreIOT RPC). LED2 is requested here and confirmed by the node.
+bool setLedManual(int id, bool on);
+bool getLedStatus(int id);
+bool led2Available();
+
 void main_server_task(void *pvParameters);
 
 #endif
