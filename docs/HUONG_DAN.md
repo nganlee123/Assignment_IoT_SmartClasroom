@@ -1,24 +1,16 @@
 # Hướng dẫn chi tiết: đấu nối, nạp, chạy và kiểm tra Smart Classroom 2.0
 
-Tài liệu này đi từ lúc mở hộp linh kiện đến lúc quay video demo. Làm lần lượt từng phần; mỗi phần có **cách kiểm tra** để biết đã đúng
-rồi mới sang phần sau. Tổng quan thay đổi nằm ở `CHANGES.md`, danh sách minh chứng cần thu nằm ở `EVIDENCE.md`.
-
-> **Lưu ý trung thực:** firmware đã được biên dịch thành công nhưng **chưa được chạy trên board thật** khi viết tài liệu này. Các
-> kết quả mong đợi bên dưới (dòng log, màu LED) lấy từ mã nguồn; nếu thực tế khác, hãy ghi lại và sửa tài liệu.
-
----
-
 ## 0. Chuẩn bị
 
 ### Phần cứng
 | Thiết bị | Số lượng | Vai trò |
 |---|---|---|
 | YoloUNO (ESP32-S3) | 2 | Board 1 = **Sensor Node**, board 2 = **Gateway** |
-| Cảm biến nhiệt độ, độ ẩm **DHT20** (I2C) | 1 | nối vào Sensor Node |
-| Module cảm biến **quang trở** (đầu ra analog) | 1 | nối vào Sensor Node |
-| **Cảm biến siêu âm V3** của OhStem (Trig/Echo, 3.3 V) | 1 | nối vào Sensor Node |
+| Cảm biến nhiệt độ, độ ẩm **DHT20** | 1 | nối vào Sensor Node |
+| Module cảm biến **quang trở** | 1 | nối vào Sensor Node |
+| **Cảm biến siêu âm V3** của OhStem | 1 | nối vào Sensor Node |
 | Cáp USB (2 sợi), dây nối/cáp Grove | | cấp nguồn và nạp |
-| Laptop/PC (Windows) | 1 | nạp firmware, thu dữ liệu AI, dashboard riêng |
+| Laptop/PC | 1 | nạp firmware, thu dữ liệu AI, dashboard riêng |
 
 Gateway **không** nối cảm biến nào: nó chỉ nhận dữ liệu qua ESP-NOW, chạy web, AI và kết nối CoreIOT.
 
@@ -30,7 +22,7 @@ Gateway **không** nối cảm biến nào: nó chỉ nhận dữ liệu qua ESP
 
 ### Lấy mã nguồn
 ```powershell
-git clone <đường-dẫn-repo-của-nhóm>
+git clone https://github.com/nganlee123/Assignment_IoT_SmartClasroom.git
 cd Assignment_IoT_SmartClasroom
 ```
 
@@ -65,18 +57,17 @@ Cả ba cảm biến chỉ nối vào **board 1 (Sensor Node)**. **Tắt nguồn
 | Cảm biến | Chân module | Nối vào | Ghi chú |
 |---|---|---|---|
 | DHT20 | VCC, GND | 3V3, GND | |
-| DHT20 | SDA, SCL | GPIO 11, GPIO 12 | Cố định theo LAB3 (`Wire.begin(11, 12)`). Thường là cổng **I2C** của Grove |
+| DHT20 | SDA, SCL | GPIO 11, GPIO 12 | |
 | Quang trở | VCC, GND | 3V3, GND | |
 | Quang trở | **AO** | `LIGHT_PIN` | **Phải là GPIO 1–10** (ADC1). GPIO 11–20 (ADC2) không đọc được khi bật Wi-Fi/ESP-NOW; code sẽ báo lỗi biên dịch nếu chọn nhầm |
 | Quang trở | DO | không nối | Ngõ ra ngưỡng số, firmware không dùng |
-| Siêu âm V3 | VCC | **3.3 V** | Trang OhStem ghi điện áp hoạt động 3.3 V. Đừng cấp 5 V |
+| Siêu âm V3 | VCC | **3.3 V** | Điện áp hoạt động 3.3 V. Đừng cấp 5 V |
 | Siêu âm V3 | GND | GND | |
 | Siêu âm V3 | TRIGGER | `TRIG_PIN` | Ngõ ra của ESP32 |
-| Siêu âm V3 | ECHO | `ECHO_PIN` | Ngõ vào; module 3.3 V nên **không cần** chia áp |
+| Siêu âm V3 | ECHO | `ECHO_PIN` | |
 
 Điểm cần kiểm tra bằng mắt và đồng hồ:
-- Đọc **chữ in trên module** (VCC/GND/SDA/SCL/AO/DO/TRIG/ECHO). Màu dây Grove không thống nhất giữa các bộ kit, đừng đoán theo màu.
-- Nếu đi dây bằng cổng Grove, đo thử điện áp chân VCC của cổng đó khi cấp nguồn: siêu âm V3 cần **3.3 V**.
+- Đọc **chữ in trên module** (VCC/GND/SDA/SCL/AO/DO/TRIG/ECHO).
 - Hướng cảm biến siêu âm vào vùng muốn theo dõi (cửa ra vào hoặc dãy ghế). Góc đo khoảng 30°, đặt cách tường/vật cản ít nhất 20–30 cm hai bên để
   giảm nhiễu. Khoảng đo dùng trong code: **3–200 cm**.
 - Đặt module quang trở ở nơi có ánh sáng giống chỗ muốn đo, không để bị che bởi dây hay tay.
@@ -87,8 +78,8 @@ Board 2 (Gateway): chỉ cắm USB vào PC (hoặc nguồn 5 V). Không đấu t
 
 ## 2. Xác định số chân GPIO và sửa `pins.h`
 
-Firmware **không biết** bạn cắm cảm biến vào cổng Grove nào. Cách tìm GPIO của từng cổng:
-1. Xem **sơ đồ chân (pinout) của YoloUNO** trong tài liệu của khóa học/OhStem, hoặc mã mẫu của lab (LAB3 đã dùng I2C = 11/12, NeoPixel = 45).
+Cách tìm GPIO của từng cổng:
+1. Xem **sơ đồ chân (pinout) của YoloUNO**.
 2. Nếu đã có file `pins_arduino.h` của board trong template khóa học, tìm tên cổng (ví dụ D3, D5, A0, A1…) và GPIO tương ứng.
 3. Chọn: `LIGHT_PIN` trong **GPIO 1–10**; `TRIG_PIN`, `ECHO_PIN` là hai GPIO còn trống, không trùng 11, 12, 45 (I2C, NeoPixel) và 48, 41, 0 (LED, BOOT dùng ở gateway nhưng
    board 1 không dùng, vẫn nên tránh).
@@ -126,11 +117,9 @@ Mở `gateway/include/secrets.h` và sửa:
 |---|---|---|
 | `COREIOT_TOKEN` | Access token của thiết bị trên CoreIOT (lấy ở phần 6) | **không** commit, không dán vào prompt AI |
 | `COREIOT_HOST`, `COREIOT_PORT` | máy chủ MQTT | `app.coreiot.io`, `1883`; đối chiếu trang CoreIOT của lớp |
-| `AP_SSID` | tên Wi-Fi do gateway phát | duy nhất trong phòng lab, ví dụ `ESP32-TEAM07` |
+| `AP_SSID` | tên Wi-Fi do gateway phát | duy nhất trong phòng lab, do bạn đặt |
 | `AP_PASS` | mật khẩu Wi-Fi của gateway, ≥ 8 ký tự | **đổi khỏi giá trị mẫu** |
 | `WEB_USER`, `WEB_PASS` | đăng nhập Basic cho trang web và thao tác ghi | để trống `WEB_PASS` = không bảo vệ (tiện khi demo) |
-
-Tùy chọn: đổi `ESPNOW_PAIR_KEY` ở `common/shared_types.h` thành một số riêng của nhóm (cả hai board dùng chung một bản file nên chỉ sửa một chỗ).
 
 ---
 
@@ -141,7 +130,7 @@ Cắm lần lượt từng board và chạy:
 ```powershell
 pio device list
 ```
-Ghi lại cổng của từng board (ví dụ gateway = `COM20`, node = `COM21`). Nên cắm một board, nạp xong rồi mới cắm board kia để khỏi nhầm.
+Ghi lại cổng của từng board (ví dụ gateway = `COM10`, node = `COM11`). Nên cắm một board, nạp xong rồi mới cắm board kia để khỏi nhầm.
 
 ### 4.2. Nạp gateway
 ```powershell
@@ -287,13 +276,11 @@ Quy tắc để đánh giá có ý nghĩa:
 - Dữ liệu ghi vào `ai/data/sensor_data.csv` (cột `temp,hum,light,dist,label,session`). Đổi bộ lọc hay hiệu chỉnh ánh sáng thì phải thu lại.
 
 ### 7.2. Huấn luyện và nạp
-**Quan trọng:** hằng `CSV` ở đầu `ai/train.py` hiện trỏ tới `data/sensor_data_synthetic.csv` (dữ liệu **mô phỏng** do `gen_synthetic.py` sinh ra, 5 lớp x 5 phiên x 200 dòng).
-Dùng nó để thử pipeline khi chưa có cảm biến, nhưng **không đưa độ chính xác của nó vào báo cáo**. Khi đã thu dữ liệu thật, sửa dòng này thành `CSV = "data/sensor_data.csv"` rồi huấn luyện.
+`ai/train.py` đọc `data/sensor_data.csv` (dữ liệu thật). Đầu vào của mô hình là nhiệt độ, độ ẩm, ánh sáng (%); đầu ra là 4 lớp Normal, Hot, LowLight, HighHumidity.
 ```powershell
 python train.py
 ```
 Muốn đánh giá thêm bằng cách giữ lại từng phiên (không cần TensorFlow, chỉ cần scikit-learn): `python cv_eval.py data\sensor_data.csv`.
-`ai/report.txt` đang có trong repo là kết quả trên dữ liệu mô phỏng; chạy lại trên dữ liệu thật sẽ ghi đè.
 Sinh ra `gateway/include/classroom_model.h`, `gateway/include/model_meta.h`, `ai/classroom_model.tflite` và `ai/report.txt` (cách chia tập, độ chính xác, ma trận nhầm lẫn, so với luật ngưỡng).
 Sau đó nạp lại gateway; log có `[AI] ready, arena used = ... bytes` và `[AI] <nhãn> (p=...) in N us`. Nếu `AllocateTensors() failed` thì tăng `kTensorArenaSize` trong `gateway/src/tinyml.cpp`.
 

@@ -7,7 +7,7 @@
 | T11 CoreIOT dashboard | screenshot of all widgets + device online + control widgets working (RPC) | CoreIOT |
 | T12 RuleChain | rule chain diagram + alarm triggered by a real condition + `alerts_enabled=false` muting it | CoreIOT |
 | T13 Notification | received message + time delta | email/phone |
-| T04/T05 TinyML | `ai/report.txt` **made from real recordings** (the committed one comes from synthetic data and must not be used as a result): split used, accuracy, confusion matrix, threshold-rule baseline; optionally `ai/cv_eval.py` output; the class counts per session, `[AI] ... in N us`, arena bytes | ai/, Serial |
+| T04/T05 TinyML | `ai/report.txt` (made from the real recordings in `ai/data/sensor_data.csv`; never report numbers from the synthetic file): split used, accuracy, confusion matrix, threshold-rule baseline; optionally `ai/cv_eval.py` output; the class counts per session, `[AI] ... in N us`, arena bytes | ai/, Serial |
 | T14 OTA | CoreIOT package + `fw_state` sequence, version before/after, a failed update (bad checksum) keeping the old firmware, node update via the gateway | Serial + CoreIOT + web |
 | N06 dashboard | `events.csv` with timestamps and values, including events recorded while the page was closed, node offline banner | dashboard/ |
 

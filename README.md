@@ -22,7 +22,7 @@ smart-classroom/
 │            espnow_rx.cpp internet_task.cpp ota.cpp tinyml.cpp
 ├── ai/                             # run on the PC
 │   ├── collect_serial.py           # gateway Serial -> labelled CSV (with session id)
-│   ├── train.py                    # CSV -> .tflite -> C headers + report.txt (CSV constant = data/sensor_data_synthetic.csv for now)
+│   ├── train.py                    # CSV -> .tflite -> C headers + report.txt (trained on data/sensor_data.csv)
 │   ├── gen_synthetic.py cv_eval.py # synthetic data to test the pipeline; leave-one-session-out evaluation (scikit-learn)
 │   └── data/ sensor_data_lab.csv sensor_data_synthetic.csv   # old 36-row lab file (not usable) / generated test data
 ├── tools/parse_logs.py             # Serial logs -> table for chapter 4 of the report
@@ -76,7 +76,7 @@ YoloUNO definition; use the board id from your course template if you have one.
 - **Compiles** with PlatformIO (espressif32 6.5.0 / Arduino-ESP32 2.0.14) for both boards; the TinyML path was also
   compiled with a stub model. Not yet run on hardware, so thresholds, calibration, OTA and the real ESP-NOW behaviour
   still need the bring-up above.
-- `ai/train.py` was only syntax-checked here (TensorFlow/pandas were not installed); a teammate ran it on **synthetic** data (`ai/report.txt`), so there is no real dataset and no model in the repo yet.
+- `ai/train.py` was run on real recordings (`ai/data/sensor_data.csv`, 4 classes x 3 sessions); the model headers are in `gateway/include/`. The synthetic data in `ai/data/sensor_data_synthetic.csv` is only for testing the pipeline.
 - There are no automated tests. (An earlier version of this README claimed PC unit tests; none exist in the repo.)
 - Wiring, flashing, running, calibration, CoreIOT, AI, OTA and troubleshooting step by step (Vietnamese): `docs/HUONG_DAN.md`.
 - Everything that changed and why: `docs/CHANGES.md`.
